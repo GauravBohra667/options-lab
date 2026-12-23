@@ -1,5 +1,7 @@
 # Options Lab
 
+**[Open the live app](https://gauravbohra667.github.io/options-lab/)** (no install or sign-up)
+
 Price options and see what moves them, right in your browser. Free, private and usable offline.
 
 ![Options Lab pricing a call option](docs/screenshots/pricer-desktop.png)
