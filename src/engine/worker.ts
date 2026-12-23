@@ -3,8 +3,10 @@ import wasmUrl from './engine.wasm?url'
 import { EngineError, type RequestMessage, type Requests, type ResponseMessage } from './protocol'
 
 async function load() {
-  const response = await fetch(wasmUrl)
-  if (!response.ok) throw new Error(`The pricing engine could not be downloaded (${response.status}).`)
+  const response = await fetch(wasmUrl).catch(() => null)
+  if (!response?.ok) {
+    throw new Error('Part of the app could not be downloaded. Check your connection, then reload the page.')
+  }
   // Compiling from bytes works whatever content type the host sends.
   const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(), {})
   return new Engine(instance)
@@ -43,6 +45,10 @@ function answer(engine: Engine, message: RequestMessage) {
       return engine.impliedVol(message.params.contract, message.params.marketPrice)
     case 'position':
       return position(engine, message.params)
+    case 'hedgePath':
+      return engine.hedgePath(message.params.hedge, message.params.path)
+    case 'hedgeBatch':
+      return engine.hedgeBatch(message.params.hedge, message.params.first, message.params.count)
   }
 }
 

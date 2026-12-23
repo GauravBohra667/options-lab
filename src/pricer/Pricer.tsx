@@ -5,6 +5,7 @@ import { LineChart } from '../components/LineChart'
 import { NumberField } from '../components/NumberField'
 import { Segmented } from '../components/Segmented'
 import { Term } from '../components/Term'
+import { useIsAbove } from '../components/useIsAbove'
 import { useEngine } from '../engine/useEngine'
 import { days, money } from '../lib/format'
 import { type Inputs, toContract, toEverydayGreeks } from '../lib/units'
@@ -281,20 +282,6 @@ export function Pricer() {
       )}
     </div>
   )
-}
-
-/** True once the element has scrolled off the top of the screen. */
-function useIsAbove(target: React.RefObject<HTMLElement | null>) {
-  const [above, setAbove] = useState(false)
-  useEffect(() => {
-    if (!target.current) return
-    const observer = new IntersectionObserver(
-      ([entry]) => entry && setAbove(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0),
-    )
-    observer.observe(target.current)
-    return () => observer.disconnect()
-  }, [target])
-  return above
 }
 
 function Summary({ inputs, value }: { inputs: Inputs; value: number }) {

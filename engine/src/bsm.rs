@@ -141,6 +141,10 @@ pub(crate) fn price_unchecked(option: &Contract) -> f64 {
 
 pub fn greeks(option: &Contract) -> Result<Greeks, EngineError> {
     option.validate()?;
+    Ok(greeks_unchecked(option))
+}
+
+pub(crate) fn greeks_unchecked(option: &Contract) -> Greeks {
     let sign = option.kind.sign();
     let (d1, d2) = option.d1_d2();
     let (spot_pv, strike_pv) = (option.spot_pv(), option.strike_pv());
@@ -148,9 +152,10 @@ pub fn greeks(option: &Contract) -> Result<Greeks, EngineError> {
     let total_vol = option.vol * root_time;
     let (n1, n2) = (cdf(sign * d1), cdf(sign * d2));
 
+    let density = pdf(d1);
+
     let carry = sign * (option.dividend * spot_pv * n1 - option.rate * strike_pv * n2);
     let (gamma, theta) = if total_vol >= CERTAIN {
-        let density = pdf(d1);
         (
             spot_pv * density / (option.spot * option.spot * total_vol),
             carry - spot_pv * density * option.vol / (2.0 * root_time),
@@ -164,14 +169,14 @@ pub fn greeks(option: &Contract) -> Result<Greeks, EngineError> {
         (0.0, carry)
     };
 
-    Ok(Greeks {
-        price: price_unchecked(option),
+    Greeks {
+        price: (sign * (spot_pv * n1 - strike_pv * n2)).max(0.0),
         delta: sign * exp(-option.dividend * option.time) * n1,
         gamma,
-        vega: spot_pv * pdf(d1) * root_time,
+        vega: spot_pv * density * root_time,
         theta,
         rho: sign * option.time * strike_pv * n2,
         d1,
         d2,
-    })
+    }
 }

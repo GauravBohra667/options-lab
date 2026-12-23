@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { days, money, number, percent } from './format'
+import { days, money, number, percent, portion } from './format'
 import { niceTicks } from './ticks'
 import { toContract, toEverydayGreeks } from './units'
 
@@ -20,6 +20,16 @@ describe('formatting', () => {
     expect(percent(12.345, 2)).toBe('12.35%')
     expect(days(1)).toBe('1 day')
     expect(days(90)).toBe('90 days')
+  })
+})
+
+describe('shares of many results', () => {
+  it('claims all or nothing only when it is exact', () => {
+    expect(portion(1)).toBe('100%')
+    expect(portion(0.9998)).toBe('99.9%')
+    expect(portion(0.0001)).toBe('0.1%')
+    expect(portion(0)).toBe('0%')
+    expect(portion(0.338)).toBe('33.8%')
   })
 })
 

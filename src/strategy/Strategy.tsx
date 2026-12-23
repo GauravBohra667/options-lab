@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Amount } from '../components/Amount'
 import { EngineProblem } from '../components/EngineProblem'
 import { GreekTiles } from '../components/GreekTiles'
 import { LineChart } from '../components/LineChart'
@@ -282,21 +283,6 @@ export function Strategy({ query }: { query: string }) {
         </div>
       </div>
     </>
-  )
-}
-
-/** Direction as an arrow and a sign, with colour only as a bonus. */
-export function Amount({ value }: { value: number }) {
-  const flat = Math.abs(value) < 0.005
-  return (
-    <strong className="amount">
-      {!flat && (
-        <span className={value > 0 ? 'up' : 'down'} aria-hidden="true">
-          {value > 0 ? '▲' : '▼'}
-        </span>
-      )}
-      {signedMoney(value)}
-    </strong>
   )
 }
 

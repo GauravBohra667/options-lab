@@ -7,10 +7,14 @@ import {
   type Contract,
   ERROR_MESSAGES,
   EngineError,
+  type EngineHedge,
   type EnginePosition,
   type European,
+  type HedgeBatch,
+  type HedgePath,
   type ImpliedVol,
   type PositionSummary,
+  type ProfitParts,
   type Scenario,
 } from './protocol'
 
@@ -26,6 +30,8 @@ interface Exports {
   price_curve: Call
   position_summary: Call
   position_grid: Call
+  hedge_path: Call
+  hedge_batch: Call
 }
 
 type CallName = Exclude<keyof Exports, 'memory' | 'alloc_f64' | 'free_f64'>
@@ -42,6 +48,20 @@ function packPosition(p: EnginePosition): number[] {
     .flatMap((leg) => [INSTRUMENTS[leg.instrument], leg.quantity, leg.strike, leg.vol, leg.entry ?? NaN])
   const unused = new Array<number>(MAX_LEGS * 5 - legs.length).fill(0)
   return [p.spot, p.time, p.rate, p.dividend, p.multiplier, p.legs.length, ...legs, ...unused]
+}
+
+const packHedge = (h: EngineHedge, path: number) => [
+  ...pack(h.option), h.quantity, h.realised, h.drift, h.steps, h.hedgeEvery, h.cost, h.seed, path,
+]
+
+const PART_COUNT = 8
+const ROW = 3 + PART_COUNT
+
+function unpackParts(values: number[]): ProfitParts {
+  const [optionDelta, hedgeDelta, gamma, theta, interest, dividends, costs, remainder] = values as [
+    number, number, number, number, number, number, number, number,
+  ]
+  return { optionDelta, hedgeDelta, gamma, theta, interest, dividends, costs, remainder }
 }
 
 export class Engine {
@@ -139,5 +159,27 @@ export class Engine {
       times.length * spots.length,
     )
     return times.map((_, row) => cells.slice(row * spots.length, (row + 1) * spots.length))
+  }
+
+  hedgePath(hedge: EngineHedge, path: number): HedgePath {
+    const output = this.run('hedge_path', packHedge(hedge, path), 4 + ROW * (hedge.steps + 1))
+    const [trades, realised, tradedPrice, fairPrice] = output as [number, number, number, number]
+    const column = (offset: number) => Array.from({ length: hedge.steps + 1 }, (_, i) => output[4 + i * ROW + offset]!)
+    return {
+      trades,
+      realised,
+      tradedPrice,
+      fairPrice,
+      spots: column(0),
+      shares: column(1),
+      profits: column(2),
+      parts: unpackParts(output.slice(-PART_COUNT)),
+    }
+  }
+
+  /** Paths are numbered, so any one of them can be replayed with `hedgePath`. */
+  hedgeBatch(hedge: EngineHedge, first: number, count: number): HedgeBatch {
+    const output = this.run('hedge_batch', packHedge(hedge, first), PART_COUNT + count)
+    return { sums: unpackParts(output.slice(0, PART_COUNT)), profits: output.slice(PART_COUNT) }
   }
 }

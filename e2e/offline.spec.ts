@@ -24,6 +24,8 @@ test('works offline after the first visit, engine included', async ({ page, cont
   await page.getByRole('link', { name: 'Strategies' }).click()
   await page.getByRole('button', { name: 'Iron condor' }).click()
   await expect(page.getByTestId('break-even')).toHaveText(/^\$\d.* and \$\d/)
+  await page.getByRole('link', { name: 'Hedging' }).click()
+  await expect(page.getByText('The same trade, 5,000 times')).toBeVisible()
 })
 
 test('is installable', async ({ page, request }) => {

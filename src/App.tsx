@@ -1,12 +1,20 @@
 import { useEffect, useRef } from 'react'
 import { InstallButton } from './app/InstallButton'
-import { useRoute } from './app/route'
+import { type ScreenName, useRoute } from './app/route'
 import { ThemeButton } from './app/ThemeButton'
 import { UpdateBanner } from './app/UpdateBanner'
+import { Simulator } from './hedge/Simulator'
 import { Pricer } from './pricer/Pricer'
 import { Strategy } from './strategy/Strategy'
 
-const SCREENS = {
+const SCREENS: Record<ScreenName, { link: string; title: string; heading: string; intro: string }> = {
+  hedge: {
+    link: 'Hedging',
+    title: 'Options Lab: simulate hedging an option',
+    heading: 'Can you profit without guessing the direction?',
+    intro:
+      'You trade an option and use shares to cancel out its direction. What is left depends on how much the share moves, not which way.',
+  },
   strategy: {
     link: 'Strategies',
     title: 'Options Lab: build option strategies and see the risk',
@@ -19,7 +27,7 @@ const SCREENS = {
     heading: 'What is an option worth?',
     intro: 'Move a slider and watch the price respond. Every underlined word has a plain-English explanation.',
   },
-} as const
+}
 
 export function App() {
   const route = useRoute()
@@ -44,7 +52,7 @@ export function App() {
           Options Lab
         </div>
         <nav aria-label="Screens">
-          {(['strategy', 'price'] as const).map((name) => (
+          {(['hedge', 'strategy', 'price'] as const).map((name) => (
             <a key={name} href={`#${name}`} aria-current={route.screen === name ? 'page' : undefined}>
               {SCREENS[name].link}
             </a>
@@ -61,7 +69,9 @@ export function App() {
           <p>{screen.intro}</p>
         </div>
         {/* The key starts afresh when a different shared position is opened. */}
-        {route.screen === 'price' ? <Pricer /> : <Strategy key={route.query} query={route.query} />}
+        {route.screen === 'hedge' && <Simulator />}
+        {route.screen === 'strategy' && <Strategy key={route.query} query={route.query} />}
+        {route.screen === 'price' && <Pricer />}
       </main>
       <footer>
         <p>

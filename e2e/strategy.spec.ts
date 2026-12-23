@@ -12,7 +12,7 @@ test.afterEach(() => expect(problems).toEqual([]))
 // Hull's bull spread, as a link: buy the 30 call at 3, sell the 35 call at 1.
 const HULL = './#strategy?s=31&d=90&r=5&q=0&m=100&legs=b1c30v30p3,s1c35v25p1'
 
-async function ready(page: Page, url = './') {
+async function ready(page: Page, url = './#strategy') {
   await page.goto(url)
   await expect(page.getByTestId('cost')).toHaveText(/^\$\d/)
 }

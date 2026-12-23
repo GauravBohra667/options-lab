@@ -2,13 +2,20 @@
 
 **[Open the live app](https://gauravbohra667.github.io/options-lab/)** (no install or sign-up)
 
-Build option strategies, see what they could make or lose, and price single options, right in your browser. Free, private and usable offline.
+Can you profit from an option without guessing which way the share will go? Watch one being hedged day by day, see where the profit or loss came from, then run the same trade 5,000 times. Free, private and usable offline.
 
-![A vertical spread in Options Lab, with its limits, what-if sliders and profit chart](docs/screenshots/strategy-desktop.png)
+![The hedging simulator in Options Lab: a share price, the shares held against it, and the running profit](docs/screenshots/hedge-desktop.png)
 
 > **For education, not financial advice.** Results come from simplified models, not live market data.
 
 ## What it does
+
+**Hedging simulator**
+- Buys or sells an option at one volatility while the share really moves at another
+- Hedges with shares as often as you choose, from four times a day to never, with a trading cost
+- Animates one path: the share price, the hedge and the running profit or loss
+- Splits the result into delta, gamma, theta, interest, dividends, trading costs and a remainder, then explains it in plain English
+- Runs 5,000 paths in about a quarter of a second (45 days, on a desktop PC) and lets you replay the best, typical or worst
 
 **Strategies**
 - Builds positions of up to 6 option or share legs, with eight ready-made strategies
@@ -27,9 +34,11 @@ Build option strategies, see what they could make or lose, and price single opti
 - Explains every technical term in plain English, with the working available under "Show the maths"
 - Installs as an app and works offline after the first visit
 
-Next: a delta hedging simulator, then Monte Carlo pricing and the volatility smile.
+Next: Monte Carlo pricing and the volatility smile.
 
-<img src="docs/screenshots/strategy-mobile.png" alt="Options Lab on a phone" width="260"> <img src="docs/screenshots/pricer-desktop.png" alt="The single option screen" width="500">
+<img src="docs/screenshots/hedge-mobile.png" alt="The hedging simulator on a phone" width="220"> <img src="docs/screenshots/strategy-desktop.png" alt="The strategy builder" width="560">
+
+<img src="docs/screenshots/pricer-desktop.png" alt="The single option screen" width="560">
 
 ## The maths
 
@@ -57,6 +66,17 @@ put  = K e^(−rT) N(−d2) − S e^(−qT) N(−d1)
 
 **Strategies.** Profit is the sum over legs of *shares × (value − opening price)*, where shares are contracts × the contract size, negative when sold. At expiry this is made of straight lines that bend only at the strikes. Checking each bend, a share price of zero and the slope beyond the highest strike therefore gives exact limits and break-evens, with no searching.
 
+**Hedging.** The share follows geometric Brownian motion in quarter-day steps, each drawn exactly from its lognormal distribution. The hedge holds minus the option's delta, worked out at the implied volatility. Cash earns or pays interest. Over each step the change in value is split up:
+
+```
+delta     = (option delta + shares held) × ΔS
+gamma     = ½ × gamma × ΔS²
+theta     = theta × Δt
+remainder = profit − delta − gamma − theta − interest − dividends − trading costs
+```
+
+The remainder is always shown, never spread over the other lines. Random numbers come from xoshiro256++ with a fixed seed and one stream per path, so any path can be replayed exactly.
+
 ## How it was tested
 
 | Check | Result required |
@@ -70,6 +90,11 @@ put  = K e^(−rT) N(−d2) − S e^(−qT) N(−d1)
 | Strategies from Hull (bull spread and butterfly), and the limits of all eight presets | Exact |
 | 2,000 random positions of up to 6 legs against a brute-force scan of 1,600 prices | Same limits, break-evens and profitable ranges |
 | Position Greeks against finite differences | Within $0.01 |
+| Hull's 20-week delta hedging example (weekly prices also printed in [arXiv:math/0703714](https://arxiv.org/abs/math/0703714)) | Cost of $263,300 matched within $300. Hull rounds deltas to three places |
+| Average hedged profit against theory: the option's price at the real volatility less the price paid | Within 3.5 standard errors over 40,000 paths, in five setups |
+| Hedging error against the [Derman-Kamal](https://github.com/lballabio/QuantLib/blob/master/Examples/DiscreteHedging/DiscreteHedging.cpp) formula, for 25, 100 and 400 hedges | Within 8% |
+| A hedged call against a hedged put with the same strike | Same profit on every path, within 1e-8 |
+| Random numbers against the generators' published outputs | Exact |
 | Share links | Round-trip exactly. Damaged or out-of-range links are refused |
 | Browser tests at desktop and phone sizes | Pricing, edge cases, keyboard use, accessibility, offline use and updating to a new version |
 
@@ -78,6 +103,8 @@ Every push runs all of these. The app is published only if they pass, and the br
 ## Limitations
 
 - Share prices are assumed to move smoothly with fixed volatility. Real prices jump, and real volatility changes.
+- The hedging simulator keeps both volatilities fixed, trades the option at its model price, and assumes you can hold parts of a share, sell short freely, and borrow and lend at one interest rate. Tax and margin are ignored.
+- Time runs evenly through nights and weekends. Real shares mostly move while markets are open.
 - In a strategy, all options are European and share one expiry date, so calendar spreads are not possible. Sold American options can be exercised against you early, which is not shown.
 - Strategy profit ignores trading costs, tax, margin, interest on cash and dividends received on shares.
 - Dividends are a continuous yield, not payments on set dates. This matters most for American calls.
@@ -102,6 +129,7 @@ npm run test:e2e     # browser tests, using your installed Chrome
 |---|---|
 | `engine/` | The Rust pricing engine and its tests |
 | `src/engine/` | The Web Worker and the bridge to WebAssembly |
+| `src/hedge/` | The hedging simulator |
 | `src/strategy/` | The strategy builder, presets and share links |
 | `src/pricer/` | The single option screen |
 | `e2e/` | Browser tests |

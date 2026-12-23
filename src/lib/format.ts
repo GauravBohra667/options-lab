@@ -45,6 +45,12 @@ export function number(value: number, decimals: number): string {
 
 export const percent = (value: number, decimals = 1) => `${number(value, decimals)}%`
 
+/** A share of many results. Says 0% or 100% only when that is exactly true. */
+export function portion(value: number): string {
+  if (value === 0 || value === 1) return percent(value * 100, 0)
+  return percent(Math.min(99.9, Math.max(0.1, value * 100)))
+}
+
 export function days(value: number): string {
   return `${value.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${value === 1 ? 'day' : 'days'}`
 }

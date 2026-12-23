@@ -15,7 +15,7 @@ pub enum EngineError {
     BadVol = 5,
     /// Interest rate or dividend yield outside -100% to +100%.
     BadRate = 6,
-    /// Tree steps must be between 1 and `MAX_STEPS`.
+    /// Tree or hedging steps must be between 1 and 5,000.
     BadSteps = 7,
     /// A position needs between 1 and `MAX_LEGS` legs.
     BadLegs = 8,
@@ -33,4 +33,6 @@ pub enum EngineError {
     NoTimeValue = 14,
     /// The price would need a volatility above `MAX_VOL`.
     VolAboveLimit = 15,
+    /// A trading cost must be between 0% and 100% of the trade.
+    BadCost = 16,
 }

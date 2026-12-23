@@ -11,12 +11,15 @@ pub mod american;
 pub mod bsm;
 pub mod error;
 pub mod ffi;
+pub mod hedge;
 pub mod implied;
 pub mod normal;
 pub mod position;
+pub mod random;
 
 pub use american::{AmericanResult, price_american};
 pub use bsm::{Contract, Greeks, Kind, greeks, price};
 pub use error::EngineError;
+pub use hedge::{Hedge, Moment, Outcome};
 pub use implied::{ImpliedVol, implied_vol};
 pub use position::{Instrument, Leg, Position, Scenario, Summary, Valuation};

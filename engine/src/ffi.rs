@@ -9,6 +9,7 @@
 use crate::american::price_american;
 use crate::bsm::{Contract, Kind, greeks, price};
 use crate::error::EngineError;
+use crate::hedge::{Hedge, Moment};
 use crate::implied::implied_vol;
 use crate::normal::cdf;
 use crate::position::{Instrument, Leg, MAX_LEGS, Position, Scenario};
@@ -257,4 +258,93 @@ pub unsafe extern "C" fn position_grid(input: *const f64, output: *mut f64, coun
     let output = unsafe { write(output, count) };
     let (times, spots) = input[POSITION_LEN + 2..].split_at(times);
     status(parse_position(input).profit_grid(times, spots, input[POSITION_LEN], output))
+}
+
+/// The option (its vol is the implied one), then quantity, realised vol, drift,
+/// steps, steps between hedges, cost, seed and path number.
+const HEDGE_LEN: usize = OPTION_LEN + 8;
+
+fn parse_hedge(input: &[f64]) -> (Hedge, u64, u64) {
+    let rest = &input[OPTION_LEN..];
+    let hedge = Hedge {
+        option: parse(input),
+        quantity: rest[0],
+        realised: rest[1],
+        drift: rest[2],
+        steps: rest[3] as usize,
+        hedge_every: rest[4] as usize,
+        cost: rest[5],
+    };
+    (hedge, rest[6] as u64, rest[7] as u64)
+}
+
+fn parts(m: &Moment) -> [f64; 8] {
+    [
+        m.option_delta,
+        m.hedge_delta,
+        m.gamma,
+        m.theta,
+        m.interest,
+        m.dividends,
+        m.costs,
+        m.remainder,
+    ]
+}
+
+/// Follows one path. Output: trades, the volatility this path showed, the
+/// option's price at implied and at realised volatility; then for the start and
+/// each step: spot, shares, profit, and the 8 parts of the profit.
+///
+/// # Safety
+/// `input` must hold 15 values and `output` have room for `count`, which must
+/// be 4 + 11 * (steps + 1).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hedge_path(input: *const f64, output: *mut f64, count: usize) -> i32 {
+    let (input, output) = unsafe { (read(input, HEDGE_LEN), write(output, count)) };
+    let (hedge, seed, path) = parse_hedge(input);
+    status(hedge.validate().and_then(|()| {
+        if count != 4 + 11 * (hedge.steps + 1) {
+            return Err(EngineError::BadSteps);
+        }
+        let (head, rows) = output.split_at_mut(4);
+        let mut rows = rows.as_chunks_mut::<11>().0.iter_mut();
+        let outcome = hedge.run(hedge.prices(seed, path), |m| {
+            if let Some(row) = rows.next() {
+                row[..3].copy_from_slice(&[m.spot, m.shares, m.profit]);
+                row[3..].copy_from_slice(&parts(m));
+            }
+        });
+        let fair = Contract {
+            vol: hedge.realised,
+            ..hedge.option
+        };
+        head.copy_from_slice(&[
+            outcome.trades as f64,
+            outcome.realised,
+            price(&hedge.option)?,
+            price(&fair)?,
+        ]);
+        Ok(())
+    }))
+}
+
+/// Follows many paths, numbered upwards from the one given. Output: the 8 parts
+/// of the profit, each summed over all paths, then the final profit of each.
+///
+/// # Safety
+/// `input` must hold 15 values and `output` have room for `count`, which must
+/// be 8 + the number of paths.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hedge_batch(input: *const f64, output: *mut f64, count: usize) -> i32 {
+    let (input, output) = unsafe { (read(input, HEDGE_LEN), write(output, count)) };
+    let (hedge, seed, first) = parse_hedge(input);
+    status(hedge.validate().map(|()| {
+        let (sums, profits) = output.split_at_mut(8);
+        sums.fill(0.0);
+        for (path, profit) in (first..).zip(profits) {
+            let last = hedge.outcome(seed, path).last;
+            *profit = last.profit;
+            sums.iter_mut().zip(parts(&last)).for_each(|(s, p)| *s += p);
+        }
+    }))
 }

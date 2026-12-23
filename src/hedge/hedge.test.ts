@@ -1,0 +1,129 @@
+import { readFileSync } from 'node:fs'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { Engine } from '../engine/engine'
+import type { ProfitParts } from '../engine/protocol'
+import { explain } from './explain'
+import { EXAMPLE, matchStory, OPENING_PATH, parseInputs, STORIES, toEngine } from './hedge'
+import { histogram, summarise } from './stats'
+
+let engine: Engine
+beforeAll(async () => {
+  const { instance } = await WebAssembly.instantiate(readFileSync('src/engine/engine.wasm'), {})
+  engine = new Engine(instance)
+})
+
+const sum = (parts: ProfitParts) => Object.values(parts).reduce((total: number, part: number) => total + part, 0)
+const last = (values: number[]) => values[values.length - 1]!
+
+describe('the simulation', () => {
+  it('replays any path of the batch exactly, however the batch is split', () => {
+    const hedge = toEngine(EXAMPLE)
+    const whole = engine.hedgeBatch(hedge, 0, 40)
+    expect(engine.hedgeBatch(hedge, 25, 15).profits).toEqual(whole.profits.slice(25))
+    for (const path of [0, 7, 39]) expect(last(engine.hedgePath(hedge, path).profits)).toBe(whole.profits[path])
+  })
+
+  it('gives parts that add up to the profit', () => {
+    for (const { setup } of STORIES) {
+      const hedge = toEngine({ ...EXAMPLE, ...setup })
+      const path = engine.hedgePath(hedge, 3)
+      expect(path.spots).toHaveLength(EXAMPLE.days * 4 + 1)
+      expect(sum(path.parts)).toBeCloseTo(last(path.profits), 8)
+      const batch = engine.hedgeBatch(hedge, 0, 100)
+      expect(sum(batch.sums)).toBeCloseTo(batch.profits.reduce((a, b) => a + b), 6)
+    }
+  })
+
+  it('tells the truth in every story', () => {
+    const results = Object.fromEntries(
+      STORIES.map(({ name, setup }) => {
+        const profits = engine.hedgeBatch(toEngine({ ...EXAMPLE, ...setup }), 0, 5_000).profits
+        return [name, { profits, ...summarise(profits) }]
+      }),
+    )
+    const get = (name: string) => results[name]!
+    expect(get('Bought cheap').mean).toBeGreaterThan(100)
+    expect(get('Sold high').mean).toBeGreaterThan(100)
+    // Nothing but costs, which are about $15 here.
+    expect(Math.abs(get('Fair price').mean)).toBeLessThan(25)
+    expect(get('Eaten by costs').mean).toBeLessThan(0)
+    const free = toEngine({ ...EXAMPLE, ...STORIES[3]!.setup, cost: 0 })
+    expect(summarise(engine.hedgeBatch(free, 0, 5_000).profits).mean).toBeGreaterThan(50)
+    expect(Math.abs(get('Hedged too rarely').mean / get('Bought cheap').mean - 1)).toBeLessThan(0.15)
+    expect(get('Hedged too rarely').deviation).toBeGreaterThan(1.5 * get('Bought cheap').deviation)
+    expect(get('No hedge').deviation).toBeGreaterThan(5 * get('Bought cheap').deviation)
+    // The opening path is an ordinary one, not a lucky one.
+    const opening = get('Bought cheap')
+    const rank = opening.profits.filter((p) => p < opening.profits[OPENING_PATH]!).length / 5_000
+    expect(rank).toBeGreaterThan(0.4)
+    expect(rank).toBeLessThan(0.65)
+  })
+})
+
+describe('statistics', () => {
+  it('summarises a hand-worked example', () => {
+    const stats = summarise([3, -1, 5, 1])
+    expect(stats).toMatchObject({ mean: 2, winners: 0.75, best: 2, worst: 1, typical: 0, fifthPercentile: -1 })
+    expect(stats.deviation).toBeCloseTo(Math.sqrt(20 / 3), 12)
+    expect(stats.standardError).toBeCloseTo(Math.sqrt(20 / 3) / 2, 12)
+  })
+
+  it('counts everything once and never mixes profit with loss', () => {
+    const mostlyWins = [...Array.from({ length: 1_000 }, (_, i) => i / 10), -0.5]
+    const mostlyLosses = mostlyWins.map((p) => -p - 0.01)
+    const same = new Array<number>(50).fill(-299.5337)
+    for (const profits of [mostlyWins, mostlyLosses, same, [0], [-1e6, 1e6]]) {
+      const bars = histogram(profits, 30)
+      expect(bars.reduce((total, bar) => total + bar.count, 0)).toBe(profits.length)
+      const lossBars = bars.filter((bar) => bar.from < 0)
+      expect(lossBars.every((bar) => bar.to <= 0)).toBe(true)
+      expect(lossBars.reduce((total, bar) => total + bar.count, 0)).toBe(profits.filter((p) => p < 0).length)
+      expect(bars.length).toBeLessThan(70)
+    }
+  })
+})
+
+describe('the explanation', () => {
+  const none: ProfitParts = { optionDelta: 0, hedgeDelta: 0, gamma: 0, theta: 0, interest: 0, dividends: 0, costs: 0, remainder: 0 }
+  const say = (inputs: Partial<typeof EXAMPLE>, parts: Partial<ProfitParts>, realised = 0.32) => {
+    const all = { ...none, ...parts }
+    return explain({ ...EXAMPLE, ...inputs }, { parts: all, profit: sum(all), realised, trades: 46 })
+  }
+
+  it('names the part that mattered most', () => {
+    expect(say({}, { gamma: 300, theta: -120 }).headline).toBe(
+      'You made money mainly because the share’s swings earned more than the passing of time cost.',
+    )
+    expect(say({ side: 'sell' }, { gamma: -300, theta: 120 }).headline).toMatch(/lost.*swings cost more than the passing of time paid/)
+    expect(say({}, { gamma: 100, theta: -90, costs: -40 }).headline).toMatch(/lost.*trading costs/)
+    expect(say({}, { gamma: 100, theta: -90, optionDelta: 400, hedgeDelta: -500 }).headline).toMatch(/lost.*against you between hedges/)
+    expect(say({ frequency: 'never' }, { optionDelta: 400, theta: -90 }).headline).toMatch(/made.*went your way.*no hedge/)
+    expect(say({}, {}).headline).toBe('This path ended level.')
+  })
+
+  it('says so when more movement did not help the buyer', () => {
+    expect(say({}, { gamma: 50, theta: -120 }, 0.32).details[0]).toContain('did not carry through')
+    expect(say({}, { gamma: 300, theta: -120 }, 0.32).details[0]).not.toContain('did not carry through')
+  })
+
+  it('uses the real numbers', () => {
+    const { details } = say({}, { gamma: 300, theta: -120, interest: 5, costs: -20.07 })
+    expect(details.join(' ')).toContain('+$300.00')
+    expect(details.join(' ')).toContain('Together: +$185.00')
+    expect(details.join(' ')).toContain('46 share trades cost $20.07.')
+  })
+})
+
+describe('saved inputs', () => {
+  it('come back unless damaged or out of range', () => {
+    expect(parseInputs(JSON.stringify(EXAMPLE))).toEqual(EXAMPLE)
+    for (const bad of [null, '', '{', '3', JSON.stringify({ ...EXAMPLE, days: 4000 }), JSON.stringify({ ...EXAMPLE, days: 2.5 }), JSON.stringify({ ...EXAMPLE, frequency: 'toString' })]) {
+      expect(parseInputs(bad)).toBeNull()
+    }
+  })
+  it('match their story until something it sets is changed', () => {
+    expect(matchStory(EXAMPLE)?.name).toBe('Bought cheap')
+    expect(matchStory({ ...EXAMPLE, kind: 'put', days: 10 })?.name).toBe('Bought cheap')
+    expect(matchStory({ ...EXAMPLE, cost: 0.06 })).toBeUndefined()
+  })
+})

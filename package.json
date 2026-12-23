@@ -1,10 +1,10 @@
 {
   "name": "options-lab",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Build option strategies, price options and see the risk, entirely in your browser.",
+  "description": "Simulate option hedging, build strategies and see the risk, entirely in your browser.",
   "engines": {
     "node": ">=22.12"
   },

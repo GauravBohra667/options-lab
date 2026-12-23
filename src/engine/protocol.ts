@@ -94,7 +94,60 @@ export interface PositionSummary {
   greeks: RawGreeks
 }
 
+/** One hedged option in the engine's units. Mirrors `engine/src/hedge.rs`. */
+export interface EngineHedge {
+  /** `vol` is the implied volatility the option is traded and hedged at. */
+  option: Contract
+  /** Shares covered. Negative when the option was sold. */
+  quantity: number
+  /** How much the share really moves. */
+  realised: number
+  drift: number
+  steps: number
+  /** Steps between hedge trades. 0 never hedges. */
+  hedgeEvery: number
+  /** Fraction of each share trade's value. */
+  cost: number
+  seed: number
+}
+
+/** Where the profit came from, in dollars. Together they add up to all of it. */
+export interface ProfitParts {
+  optionDelta: number
+  hedgeDelta: number
+  gamma: number
+  theta: number
+  interest: number
+  dividends: number
+  costs: number
+  remainder: number
+}
+
+export interface HedgePath {
+  trades: number
+  /** The volatility this path showed. */
+  realised: number
+  /** Option price per share at the implied and at the realised volatility. */
+  tradedPrice: number
+  fairPrice: number
+  /** One entry for the start, then one per step. */
+  spots: number[]
+  shares: number[]
+  profits: number[]
+  /** At expiry. */
+  parts: ProfitParts
+}
+
+export interface HedgeBatch {
+  /** Final profit of each path. */
+  profits: number[]
+  /** Each part summed over the paths. */
+  sums: ProfitParts
+}
+
 export interface Requests {
+  hedgePath: { params: { hedge: EngineHedge; path: number }; result: HedgePath }
+  hedgeBatch: { params: { hedge: EngineHedge; first: number; count: number }; result: HedgeBatch }
   position: {
     params: {
       position: EnginePosition
@@ -139,7 +192,7 @@ export const ERROR_MESSAGES: Record<number, string> = {
   4: 'Time to expiry must be between 0 and 100 years.',
   5: 'Volatility must be between 0% and 1,000%.',
   6: 'Interest rate and dividend yield must be between -100% and 100%.',
-  7: 'The tree needs between 1 and 5,000 steps.',
+  7: 'The number of steps must be between 1 and 5,000.',
   8: 'A position needs between 1 and 6 legs.',
   9: 'Quantities and the contract multiplier must be above zero.',
   10: 'Enter a market price above zero.',
@@ -148,6 +201,7 @@ export const ERROR_MESSAGES: Record<number, string> = {
   13: 'The option has expired, so its price says nothing about volatility.',
   14: 'This price has no time value left, so any low volatility would fit. Try a price above the minimum.',
   15: 'It would take a volatility above 1,000% to explain this price.',
+  16: 'Trading costs must be between 0% and 100%.',
 }
 
 export class EngineError extends Error {
