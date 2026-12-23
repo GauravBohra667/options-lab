@@ -53,7 +53,7 @@ export default defineConfig({
       manifest: {
         name: 'Options Lab',
         short_name: 'Options Lab',
-        description: 'Simulate hedging, build option strategies and see what they could make or lose.',
+        description: 'Simulate hedging, build option strategies and plot the volatility smile.',
         lang: 'en',
         start_url: '.',
         scope: '.',

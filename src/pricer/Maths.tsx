@@ -83,6 +83,27 @@ export function Maths({ contract: c, european: e, american, steps }: Props) {
         </>
       )}
 
+      <h3>Monte Carlo</h3>
+      <div className="formulas">
+        <p>
+          Share at expiry = <i>S</i> exp[ (<i>r</i> − <i>q</i> − ½<i>σ</i>²)<i>T</i> + <i>σ</i>√<i>T</i> <i>Z</i> ], where{' '}
+          <i>Z</i> is a random draw from the bell curve
+        </p>
+        <p>Price = average of e^(−rT) × payoff</p>
+        <p>Standard error = spread of the results ÷ √(number of results)</p>
+        <p>
+          Antithetic: average the payoffs from <i>Z</i> and −<i>Z</i>, and count each pair as one result
+        </p>
+        <p>
+          Control variate: average payoff − <i>b</i> × (average share value − <i>S</i>e<sup>−qT</sup>)
+        </p>
+      </div>
+      <p>
+        <i>b</i> is the slope of the best straight line through the simulated payoffs and share values. It is measured from
+        the same paths, which adds a bias far smaller than the standard error. Draws are seeded, so the same seed always
+        gives the same answer.
+      </p>
+
       <h3>What the model assumes</h3>
       <ul>
         <li>The share price moves smoothly and randomly. It never jumps, but real prices do.</li>

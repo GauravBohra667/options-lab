@@ -145,7 +145,65 @@ export interface HedgeBatch {
   sums: ProfitParts
 }
 
+export interface Estimate {
+  price: number
+  standardError: number
+}
+export const METHODS = ['plain', 'antithetic', 'control', 'both'] as const
+export type Method = (typeof METHODS)[number]
+
+export interface EngineMarket {
+  spot: number
+  rate: number
+  dividend: number
+}
+
+export interface EngineQuote {
+  kind: Kind
+  strike: number
+  time: number
+  bid: number
+  ask: number
+}
+
+/** Problems with a quote, as bits. Mirrors `flag` in `engine/src/chain.rs`. */
+export const FLAG = {
+  crossed: 1,
+  noBid: 2,
+  wide: 4,
+  duplicate: 8,
+  belowMinimum: 16,
+  aboveMaximum: 32,
+  order: 64,
+  spread: 128,
+  butterfly: 256,
+  parity: 512,
+  noVol: 1024,
+} as const
+
+export interface QuoteCheck {
+  /** Implied volatilities. Null where no volatility fits. */
+  bidVol: number | null
+  midVol: number | null
+  askVol: number | null
+  flags: number
+  /** Positions of the other quotes in each kind of violation. */
+  orderWith: number | null
+  spreadWith: number | null
+  butterflyWith: [number, number] | null
+  parityWith: number | null
+  forward: number
+  /** What the quotes themselves imply. Null without a matching call and put. */
+  quotedForward: number | null
+}
+
 export interface Requests {
+  monteCarlo: {
+    /** Results are reported after each of these path counts. */
+    params: { contract: Contract; seed: number; paths: number[] }
+    result: { exact: number; steps: Record<Method, Estimate>[] }
+  }
+  chain: { params: { market: EngineMarket; quotes: EngineQuote[] }; result: QuoteCheck[] }
   hedgePath: { params: { hedge: EngineHedge; path: number }; result: HedgePath }
   hedgeBatch: { params: { hedge: EngineHedge; first: number; count: number }; result: HedgeBatch }
   position: {
@@ -202,6 +260,8 @@ export const ERROR_MESSAGES: Record<number, string> = {
   14: 'This price has no time value left, so any low volatility would fit. Try a price above the minimum.',
   15: 'It would take a volatility above 1,000% to explain this price.',
   16: 'Trading costs must be between 0% and 100%.',
+  17: 'The number of paths must be even, and between 6 and 10 million.',
+  18: 'Load between 1 and 5,000 quotes.',
 }
 
 export class EngineError extends Error {

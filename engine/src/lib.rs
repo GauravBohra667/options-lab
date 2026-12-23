@@ -9,10 +9,12 @@
 
 pub mod american;
 pub mod bsm;
+pub mod chain;
 pub mod error;
 pub mod ffi;
 pub mod hedge;
 pub mod implied;
+pub mod montecarlo;
 pub mod normal;
 pub mod position;
 pub mod random;

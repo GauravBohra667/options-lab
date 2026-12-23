@@ -5,6 +5,7 @@ import { ThemeButton } from './app/ThemeButton'
 import { UpdateBanner } from './app/UpdateBanner'
 import { Simulator } from './hedge/Simulator'
 import { Pricer } from './pricer/Pricer'
+import { Smile } from './smile/Smile'
 import { Strategy } from './strategy/Strategy'
 
 const SCREENS: Record<ScreenName, { link: string; title: string; heading: string; intro: string }> = {
@@ -26,6 +27,12 @@ const SCREENS: Record<ScreenName, { link: string; title: string; heading: string
     title: 'Options Lab: price an option',
     heading: 'What is an option worth?',
     intro: 'Move a slider and watch the price respond. Every underlined word has a plain-English explanation.',
+  },
+  smile: {
+    link: 'Smile',
+    title: 'Options Lab: plot a volatility smile',
+    heading: 'What does the market expect?',
+    intro: 'Open a list of option prices to see the volatility behind each one, and which prices cannot be right.',
   },
 }
 
@@ -52,7 +59,7 @@ export function App() {
           Options Lab
         </div>
         <nav aria-label="Screens">
-          {(['hedge', 'strategy', 'price'] as const).map((name) => (
+          {(['hedge', 'strategy', 'price', 'smile'] as const).map((name) => (
             <a key={name} href={`#${name}`} aria-current={route.screen === name ? 'page' : undefined}>
               {SCREENS[name].link}
             </a>
@@ -72,6 +79,7 @@ export function App() {
         {route.screen === 'hedge' && <Simulator />}
         {route.screen === 'strategy' && <Strategy key={route.query} query={route.query} />}
         {route.screen === 'price' && <Pricer />}
+        {route.screen === 'smile' && <Smile />}
       </main>
       <footer>
         <p>

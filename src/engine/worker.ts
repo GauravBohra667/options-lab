@@ -45,6 +45,12 @@ function answer(engine: Engine, message: RequestMessage) {
       return engine.impliedVol(message.params.contract, message.params.marketPrice)
     case 'position':
       return position(engine, message.params)
+    case 'monteCarlo': {
+      const { contract, seed, paths } = message.params
+      return { exact: engine.european(contract).price, steps: engine.monteCarlo(contract, seed, paths) }
+    }
+    case 'chain':
+      return engine.chain(message.params.market, message.params.quotes)
     case 'hedgePath':
       return engine.hedgePath(message.params.hedge, message.params.path)
     case 'hedgeBatch':

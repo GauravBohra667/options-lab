@@ -13,6 +13,7 @@ const shots = [
   ['hedge-mobile', 375, 812, '#hedge'],
   ['strategy-desktop', 1280, 1160, '#strategy'],
   ['pricer-desktop', 1280, 1100, '#price'],
+  ['smile-desktop', 1280, 1100, '#smile'],
 ]
 for (const [name, width, height, screen] of shots) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2, reducedMotion: 'reduce' })

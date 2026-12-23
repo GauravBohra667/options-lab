@@ -57,6 +57,20 @@ export const GLOSSARY = {
   spread: 'The standard deviation. Often about two paths in three land within this distance of the average.',
   badCase: 'One path in 20 did worse than this.',
   short: 'Selling borrowed shares, to buy them back later. It gains when the share falls.',
+  monteCarlo: 'Pricing by simulation: invent thousands of possible futures, work out what the option pays in each, and average.',
+  standardError: 'How far off the answer could easily be because of luck. It halves each time you use four times as many paths.',
+  range95: 'The estimate, give or take 1.96 standard errors. In 95 runs out of 100 it should contain the exact price.',
+  plainMethod: 'Every path uses its own random numbers, with no correction.',
+  antithetic: 'Uses each random number twice, once flipped. A path with a lucky rise is always paired with one that falls, so luck partly cancels.',
+  controlPaths: 'A control variate. The same paths also price the share, whose true value is known. The miss on the share is used to correct the option.',
+  worthPaths: 'How many plain paths you would need to be this precise.',
+  smile: 'Implied volatility plotted against strike. The basic model says it should be flat. In real markets it rarely is.',
+  chain: 'A list of options on one share, with different strikes and expiry dates.',
+  bid: 'The highest price a buyer is offering. It is what you get if you sell now.',
+  ask: 'The lowest price a seller will accept. It is what you pay if you buy now.',
+  arbitrage: 'A set of trades that can make money and can never lose any. Real ones vanish in moments, so in a file they usually mean a wrong or old price.',
+  forward: 'The price agreed today for buying the share at expiry. It is today’s price plus interest, less dividends.',
+  outOfTheMoney: 'Options that would pay nothing if they ended now: calls above the current price and puts below it. They trade the most, so their prices are the most reliable.',
 } as const
 
 export type TermKey = keyof typeof GLOSSARY

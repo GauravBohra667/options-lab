@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-const SCREENS = ['hedge', 'strategy', 'price'] as const
+const SCREENS = ['hedge', 'strategy', 'price', 'smile'] as const
 export type ScreenName = (typeof SCREENS)[number]
 
 export interface Route {

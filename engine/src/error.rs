@@ -35,4 +35,8 @@ pub enum EngineError {
     VolAboveLimit = 15,
     /// A trading cost must be between 0% and 100% of the trade.
     BadCost = 16,
+    /// Simulated path counts must be even, increasing, and from 6 to `MAX_PATHS`.
+    BadPaths = 17,
+    /// A chain needs between 1 and `MAX_QUOTES` quotes.
+    BadQuotes = 18,
 }

@@ -1209,3 +1209,190 @@ input[type='range']:disabled {
     padding-inline: 0.35rem 0;
   }
 }
+
+/* Monte Carlo */
+.simulated {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.5rem;
+}
+.simulated strong {
+  font: 500 1.75rem/1.2 var(--mono);
+  letter-spacing: -0.04em;
+}
+.sizes {
+  margin-block: 0.75rem;
+}
+.band {
+  opacity: 0.16;
+}
+.band-accent {
+  fill: var(--accent);
+}
+.band-quiet {
+  fill: var(--soft);
+}
+.key-dashed {
+  border-top: 2px dashed var(--soft);
+}
+.marker.exact {
+  stroke: var(--ink);
+}
+.methods {
+  margin-block: 1rem 0.75rem;
+}
+.methods th:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+.methods tbody th {
+  font-family: var(--sans);
+}
+.methods td:last-child,
+.methods th:last-child {
+  padding-right: 0;
+}
+.methods thead th {
+  position: static;
+  vertical-align: bottom;
+}
+
+/* Volatility smile */
+.badge {
+  display: inline-block;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  padding: 0.05rem 0.45rem;
+  color: var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.badge.inline {
+  margin-left: 0.6rem;
+}
+.source {
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+.file {
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.file:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+textarea {
+  display: block;
+  width: 100%;
+  margin-block: 0.25rem 0.5rem;
+  padding: 0.6rem;
+  background: var(--page);
+  color: var(--ink);
+  border: 1px solid var(--control-line);
+  border-radius: 7px;
+  font: 400 0.8125rem/1.5 var(--mono);
+  resize: vertical;
+}
+.quiet-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.controls .hint.format {
+  margin-block: 0 0.5rem;
+}
+.link {
+  color: var(--accent);
+  font-size: 0.875rem;
+}
+.date {
+  background: var(--page);
+  border: 1px solid var(--control-line);
+  border-radius: 7px;
+  min-height: 2.5rem;
+  padding-inline: 0.5rem;
+  font-size: 0.875rem;
+}
+.expiries {
+  margin-top: 0.75rem;
+}
+.headline .outcome {
+  margin-top: 0.75rem;
+}
+.headline .segmented {
+  margin-top: 1rem;
+  max-width: 24rem;
+}
+.side-hint {
+  margin-top: 0.4rem;
+}
+.range {
+  stroke: var(--accent);
+  stroke-width: 2;
+  opacity: 0.45;
+}
+.doubtful {
+  stroke: var(--loss);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.key-cross {
+  color: var(--loss);
+  font-weight: 700;
+  font-size: 1.1em;
+  margin-right: 0.35rem;
+}
+.marker.spot {
+  stroke-dasharray: 2 4;
+}
+.callout {
+  margin-top: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  font-size: 0.9375rem;
+  max-width: 75ch;
+}
+.issues {
+  list-style: none;
+  padding: 0;
+  margin-block: 1rem 0.75rem;
+}
+.issues li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 0.25rem 0.75rem;
+  padding-block: 0.65rem;
+  border-top: 1px solid var(--line);
+}
+.issues strong {
+  font-weight: 600;
+}
+.issues p {
+  color: var(--soft);
+  font-size: 0.9375rem;
+  max-width: 70ch;
+}
+.issue-kind {
+  color: var(--soft);
+  font-size: 0.875rem;
+  padding-top: 0.1rem;
+}
+@media (max-width: 600px) {
+  .issues li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  nav a {
+    padding-inline: 0.55rem;
+  }
+  nav {
+    margin-left: -0.55rem;
+  }
+  .methods td,
+  .methods th {
+    padding-inline: 0.3rem 0;
+  }
+}

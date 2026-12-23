@@ -29,16 +29,32 @@ Can you profit from an option without guessing which way the share will go? Watc
 - Prices American options on a binomial tree and shows the early exercise premium
 - Shows delta, gamma, vega, theta and rho in everyday units
 - Works backwards from a market price to its implied volatility, and explains prices that are impossible
+- Prices the same option by Monte Carlo, plain or with antithetic pairs and a control variate, and charts each estimate closing in on the exact price with its 95% range
+
+**Volatility smile**
+- Opens a CSV of option prices and plots the implied volatility of each strike. The file is read in your browser and never uploaded
+- Flags bad quotes: crossed, one-sided, repeated or very wide
+- Finds prices that would allow a risk-free profit, and names the trade in plain English
+- Notices when the share price you entered does not fit the quotes, and offers the one that does
+- Starts on a made-up sample, labelled synthetic, with six planted mistakes to find
 
 **Everywhere**
 - Explains every technical term in plain English, with the working available under "Show the maths"
 - Installs as an app and works offline after the first visit
 
-Next: Monte Carlo pricing and the volatility smile.
-
 <img src="docs/screenshots/hedge-mobile.png" alt="The hedging simulator on a phone" width="220"> <img src="docs/screenshots/strategy-desktop.png" alt="The strategy builder" width="560">
 
-<img src="docs/screenshots/pricer-desktop.png" alt="The single option screen" width="560">
+<img src="docs/screenshots/smile-desktop.png" alt="The volatility smile screen, showing its synthetic sample" width="400"> <img src="docs/screenshots/pricer-desktop.png" alt="The single option screen" width="400">
+
+### CSV format
+
+```csv
+type,strike,days,bid,ask,underlying
+call,100,30,2.40,2.50,100
+put,100,30,2.10,2.20,100
+```
+
+The column order does not matter, and common names such as `dte`, `option type` and `strike price` work too. Use `expiry` with a date instead of `days` if you prefer. A date like 03/04/2027 is refused unless other rows show which number is the month. `underlying` is optional and sets the share price. The limits are 5,000 rows and 2 MB.
 
 ## The maths
 
@@ -77,6 +93,10 @@ remainder = profit − delta − gamma − theta − interest − dividends − 
 
 The remainder is always shown, never spread over the other lines. Random numbers come from xoshiro256++ with a fixed seed and one stream per path, so any path can be replayed exactly.
 
+**Monte Carlo.** The share price at expiry is drawn exactly, so there is no time-step error. Antithetic sampling averages the payoffs from *Z* and −*Z* and treats each pair as one result. The control variate is the discounted share price, whose average is known to be *S* e^(−qT). Its weight comes from the same paths, which adds a bias far smaller than the standard error. Each method uses the same number of payoffs, so they can be compared fairly.
+
+**Arbitrage checks.** For each expiry, the engine checks the lowest and highest possible price, the order of prices by strike, the gap between any two strikes, whether any price rises above the line between two others (a butterfly), and put-call parity. Every check buys at the ask and sells at the bid. A quote that is impossible on its own is left out of the comparisons between strikes, so it does not cast doubt on its neighbours.
+
 ## How it was tested
 
 | Check | Result required |
@@ -95,6 +115,11 @@ The remainder is always shown, never spread over the other lines. Random numbers
 | Hedging error against the [Derman-Kamal](https://github.com/lballabio/QuantLib/blob/master/Examples/DiscreteHedging/DiscreteHedging.cpp) formula, for 25, 100 and 400 hedges | Within 8% |
 | A hedged call against a hedged put with the same strike | Same profit on every path, within 1e-8 |
 | Random numbers against the generators' published outputs | Exact |
+| Monte Carlo 95% ranges, over 2,000 separate runs of each method on three options | Contain the exact price between 93% and 97% of the time, with no lean to either side |
+| Monte Carlo error with four times the paths | Halves, within 5% |
+| Arbitrage checks against a search of every pair and triple of strikes, on 300 noisy chains | No violation missed. Butterfly results identical |
+| A chain of fair prices, and the synthetic sample | No false alarms, and all six planted mistakes found |
+| CSV files with other layouts, bad rows, unclear dates or no usable data | Read correctly, or refused with a reason |
 | Share links | Round-trip exactly. Damaged or out-of-range links are refused |
 | Browser tests at desktop and phone sizes | Pricing, edge cases, keyboard use, accessibility, offline use and updating to a new version |
 
@@ -110,7 +135,10 @@ Every push runs all of these. The app is published only if they pass, and the br
 - Dividends are a continuous yield, not payments on set dates. This matters most for American calls.
 - Greeks and implied volatility use the European formula, even when American is selected.
 - Implied volatility is imprecise when vega is tiny. The app says so when a one-cent price change would move it by over a point.
-- There is no market data. The opening example is made up.
+- The smile screen treats every option as European. Options on single US shares are American, so their puts, and calls near a dividend, can be flagged when they are fine.
+- Arbitrage checks ignore trading costs and do not compare different expiries. If a file has one price instead of a bid and an ask, prices from different moments can look like arbitrage.
+- Monte Carlo prices only European options here, where the exact formula is faster. It is there to show how simulation behaves.
+- There is no live market data. The opening example and the sample chain are made up.
 
 ## Run it yourself
 
@@ -131,7 +159,8 @@ npm run test:e2e     # browser tests, using your installed Chrome
 | `src/engine/` | The Web Worker and the bridge to WebAssembly |
 | `src/hedge/` | The hedging simulator |
 | `src/strategy/` | The strategy builder, presets and share links |
-| `src/pricer/` | The single option screen |
+| `src/pricer/` | The single option screen, including Monte Carlo |
+| `src/smile/` | The CSV reader, the smile and the [synthetic sample](scripts/sample_chain.py) |
 | `e2e/` | Browser tests |
 
 ## Licence

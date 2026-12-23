@@ -11,6 +11,7 @@ import { days, money } from '../lib/format'
 import { type Inputs, toContract, toEverydayGreeks } from '../lib/units'
 import { ImpliedVolCard } from './ImpliedVolCard'
 import { Maths } from './Maths'
+import { MonteCarloCard } from './MonteCarloCard'
 
 const EXAMPLE: Inputs = {
   kind: 'call',
@@ -265,6 +266,7 @@ export function Pricer() {
           </>
         )}
 
+        {result && !error && <MonteCarloCard contract={contract} american={isAmerican} />}
         <ImpliedVolCard inputs={inputs} modelPrice={result?.european.price ?? null} />
         {result && !error && (
           <Maths contract={shown} european={result.european} american={result.american} steps={TREE_STEPS} />

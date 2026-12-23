@@ -8,13 +8,18 @@ import {
   ERROR_MESSAGES,
   EngineError,
   type EngineHedge,
+  type EngineMarket,
   type EnginePosition,
+  type EngineQuote,
+  type Estimate,
   type European,
   type HedgeBatch,
   type HedgePath,
   type ImpliedVol,
+  type Method,
   type PositionSummary,
   type ProfitParts,
+  type QuoteCheck,
   type Scenario,
 } from './protocol'
 
@@ -32,6 +37,8 @@ interface Exports {
   position_grid: Call
   hedge_path: Call
   hedge_batch: Call
+  monte_carlo: Call
+  check_chain: Call
 }
 
 type CallName = Exclude<keyof Exports, 'memory' | 'alloc_f64' | 'free_f64'>
@@ -181,5 +188,38 @@ export class Engine {
   hedgeBatch(hedge: EngineHedge, first: number, count: number): HedgeBatch {
     const output = this.run('hedge_batch', packHedge(hedge, first), PART_COUNT + count)
     return { sums: unpackParts(output.slice(0, PART_COUNT)), profits: output.slice(PART_COUNT) }
+  }
+
+  /** All four methods after each number of paths. */
+  monteCarlo(contract: Contract, seed: number, paths: number[]): Record<Method, Estimate>[] {
+    const output = this.run('monte_carlo', [...pack(contract), seed, ...paths], paths.length * 8)
+    return paths.map((_, row) => {
+      const at = (i: number): Estimate => ({ price: output[row * 8 + i]!, standardError: output[row * 8 + i + 1]! })
+      return { plain: at(0), antithetic: at(2), control: at(4), both: at(6) }
+    })
+  }
+
+  chain(market: EngineMarket, quotes: EngineQuote[]): QuoteCheck[] {
+    const rows = quotes.flatMap((q) => [q.kind === 'call' ? 0 : 1, q.strike, q.time, q.bid, q.ask])
+    const output = this.run('check_chain', [market.spot, market.rate, market.dividend, ...rows], quotes.length * 11)
+    const orNull = (value: number) => (Number.isNaN(value) ? null : value)
+    return quotes.map((_, i) => {
+      const row = output.slice(i * 11, (i + 1) * 11) as [
+        number, number, number, number, number, number, number, number, number, number, number,
+      ]
+      const [bidVol, midVol, askVol, flags, order, spread, low, high, parity, forward, quotedForward] = row
+      return {
+        bidVol: orNull(bidVol),
+        midVol: orNull(midVol),
+        askVol: orNull(askVol),
+        flags,
+        orderWith: orNull(order),
+        spreadWith: orNull(spread),
+        butterflyWith: Number.isNaN(low) ? null : [low, high],
+        parityWith: orNull(parity),
+        forward,
+        quotedForward: orNull(quotedForward),
+      }
+    })
   }
 }

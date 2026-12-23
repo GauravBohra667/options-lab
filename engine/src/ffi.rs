@@ -8,9 +8,11 @@
 
 use crate::american::price_american;
 use crate::bsm::{Contract, Kind, greeks, price};
+use crate::chain::{Market, Quote, check};
 use crate::error::EngineError;
 use crate::hedge::{Hedge, Moment};
 use crate::implied::implied_vol;
+use crate::montecarlo::simulate;
 use crate::normal::cdf;
 use crate::position::{Instrument, Leg, MAX_LEGS, Position, Scenario};
 
@@ -345,6 +347,82 @@ pub unsafe extern "C" fn hedge_batch(input: *const f64, output: *mut f64, count:
             let last = hedge.outcome(seed, path).last;
             *profit = last.profit;
             sums.iter_mut().zip(parts(&last)).for_each(|(s, p)| *s += p);
+        }
+    }))
+}
+
+/// Input: the option, seed, then the path counts to report at. Output, for each
+/// count: price and standard error of the plain, antithetic, control variate
+/// and combined estimates.
+///
+/// # Safety
+/// `input` must hold 8 + `count` / 8 values and `output` have room for `count`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn monte_carlo(input: *const f64, output: *mut f64, count: usize) -> i32 {
+    let input = unsafe { read(input, OPTION_LEN + 1 + count / 8) };
+    let output = unsafe { write(output, count) };
+    let checkpoints: Vec<usize> = input[OPTION_LEN + 1..]
+        .iter()
+        .map(|&n| n as usize)
+        .collect();
+    status(
+        simulate(&parse(input), input[OPTION_LEN] as u64, &checkpoints).map(|results| {
+            for (row, r) in output.as_chunks_mut::<8>().0.iter_mut().zip(results) {
+                let all = [r.plain, r.antithetic, r.control, r.both];
+                for (pair, e) in row.as_chunks_mut::<2>().0.iter_mut().zip(all) {
+                    *pair = [e.price, e.standard_error];
+                }
+            }
+        }),
+    )
+}
+
+/// Input: spot, rate, dividend, then 5 values for each quote: kind, strike,
+/// time, bid, ask. Output for each quote: vol at the bid, middle and ask;
+/// flags; the partners in an order, spread, butterfly (two) and parity
+/// violation; the forward price, and the one the quotes imply. Missing values
+/// are NaN.
+///
+/// # Safety
+/// `input` must hold 3 + 5 * `count` / 11 values and `output` have room for
+/// `count`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn check_chain(input: *const f64, output: *mut f64, count: usize) -> i32 {
+    let input = unsafe { read(input, 3 + 5 * (count / 11)) };
+    let output = unsafe { write(output, count) };
+    let market = Market {
+        spot: input[0],
+        rate: input[1],
+        dividend: input[2],
+    };
+    let quotes: Vec<Quote> = input[3..]
+        .as_chunks::<5>()
+        .0
+        .iter()
+        .map(|&[kind, strike, time, bid, ask]| Quote {
+            kind: if kind == 0.0 { Kind::Call } else { Kind::Put },
+            strike,
+            time,
+            bid,
+            ask,
+        })
+        .collect();
+    let index = |i: Option<usize>| i.map_or(f64::NAN, |i| i as f64);
+    status(check(&market, &quotes).map(|checks| {
+        for (row, c) in output.as_chunks_mut::<11>().0.iter_mut().zip(checks) {
+            *row = [
+                c.bid_vol.unwrap_or(f64::NAN),
+                c.mid_vol.unwrap_or(f64::NAN),
+                c.ask_vol.unwrap_or(f64::NAN),
+                f64::from(c.flags),
+                index(c.order_with),
+                index(c.spread_with),
+                index(c.butterfly_with.map(|b| b.0)),
+                index(c.butterfly_with.map(|b| b.1)),
+                index(c.parity_with),
+                c.forward,
+                c.quoted_forward.unwrap_or(f64::NAN),
+            ];
         }
     }))
 }
