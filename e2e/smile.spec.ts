@@ -31,7 +31,7 @@ call,110,91,1.45,1.52,100`
 test('opens on a sample that is clearly labelled synthetic', async ({ page }) => {
   await expect(page.getByTestId('source')).toContainText('Synthetic sample')
   await expect(page.getByTestId('source')).toContainText('Not market data')
-  await expect(page.getByRole('heading', { name: /volatility smile/ })).toContainText('Synthetic sample')
+  await expect(page.getByRole('heading', { name: /The smile/ })).toContainText('Synthetic sample')
   await expect(page.getByTestId('middle')).toHaveText('21.0%')
   await expect(page.getByTestId('read')).toHaveText('77')
   await expect(page.getByText('105 call is back to front')).toBeVisible()

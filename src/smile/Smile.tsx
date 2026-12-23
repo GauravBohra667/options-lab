@@ -260,7 +260,7 @@ function Report({ quotes, spot, checks, chain, isSample, onSpot, days, onDays, s
     <>
       <section className="panel headline" aria-labelledby="smile-title">
         <h2 id="smile-title">
-          The <Term name="smile">volatility smile</Term>
+          The <Term name="smile">smile</Term>: implied volatility by strike
           {isSample && <span className="badge inline">Synthetic sample</span>}
         </h2>
         <div className="chips expiries" role="group" aria-label="Expiry">

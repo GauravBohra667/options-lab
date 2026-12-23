@@ -37,30 +37,32 @@ export function PathPlayer({ path, strike, frequency, playKey }: Props) {
 
   return (
     <>
-      <p className="outcome">
-        <span data-testid="running">
-          <Amount value={profit} />
-        </span>
-        <Term name="running">{index === steps ? 'Final profit or loss' : 'Profit or loss so far'}</Term>
-      </p>
-      <dl className="moment">
-        <div>
-          <dt>Day</dt>
-          <dd>
-            {day} of {totalDays}
-          </dd>
-        </div>
-        <div>
-          <dt>Share price</dt>
-          <dd>{money(spot)}</dd>
-        </div>
-        <div>
-          <dt>
-            <Term name="hedge">Hedge</Term>
-          </dt>
-          <dd data-testid="hedge">{holding}</dd>
-        </div>
-      </dl>
+      <div className="readings">
+        <p className="outcome">
+          <span data-testid="running">
+            <Amount value={profit} />
+          </span>
+          <Term name="running">{index === steps ? 'Final profit or loss' : 'Profit or loss so far'}</Term>
+        </p>
+        <dl className="moment">
+          <div>
+            <dt>Day</dt>
+            <dd>
+              {day} of {totalDays}
+            </dd>
+          </div>
+          <div>
+            <dt>Share price</dt>
+            <dd>{money(spot)}</dd>
+          </div>
+          <div>
+            <dt>
+              <Term name="hedge">Hedge</Term>
+            </dt>
+            <dd data-testid="hedge">{holding}</dd>
+          </div>
+        </dl>
+      </div>
       <div className="player">
         <button type="button" className="accent-button" onClick={toggle}>
           {playing ? 'Pause' : finished ? 'Play again' : 'Play'}

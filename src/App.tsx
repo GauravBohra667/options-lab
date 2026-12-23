@@ -12,27 +12,27 @@ const SCREENS: Record<ScreenName, { link: string; title: string; heading: string
   hedge: {
     link: 'Hedging',
     title: 'Options Lab: simulate hedging an option',
-    heading: 'Can you profit without guessing the direction?',
+    heading: 'Hedging simulator',
     intro:
-      'You trade an option and use shares to cancel out its direction. What is left depends on how much the share moves, not which way.',
+      'Trade an option and use shares to cancel out its direction. What is left depends on how much the share moves, not which way.',
   },
   strategy: {
     link: 'Strategies',
     title: 'Options Lab: build option strategies and see the risk',
-    heading: 'What could this trade make or lose?',
-    intro: 'Pick a strategy, then move the sliders. Every underlined word has a plain-English explanation.',
+    heading: 'Strategy builder',
+    intro: 'See what a position could make or lose. Underlined words have a plain-English explanation.',
   },
   price: {
     link: 'Single option',
     title: 'Options Lab: price an option',
-    heading: 'What is an option worth?',
-    intro: 'Move a slider and watch the price respond. Every underlined word has a plain-English explanation.',
+    heading: 'Option pricing',
+    intro: 'See what one option is worth, and why. Underlined words have a plain-English explanation.',
   },
   smile: {
     link: 'Smile',
     title: 'Options Lab: plot a volatility smile',
-    heading: 'What does the market expect?',
-    intro: 'Open a list of option prices to see the volatility behind each one, and which prices cannot be right.',
+    heading: 'Volatility smile',
+    intro: 'See the volatility behind each price in an option chain, and which prices cannot be right.',
   },
 }
 
@@ -52,9 +52,9 @@ export function App() {
       </button>
       <header className="top">
         <div className="brand">
-          <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-            <path d="M4 22h11L27 8" className="logo-line" />
-            <circle cx="15" cy="22" r="3" className="logo-dot" />
+          <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">
+            <rect width="32" height="32" rx="4" className="logo-back" />
+            <path d="M5 22h11L27 9" className="logo-line" />
           </svg>
           Options Lab
         </div>

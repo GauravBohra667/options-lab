@@ -19,7 +19,7 @@ export function ImpliedVolCard({ inputs, modelPrice }: { inputs: Inputs; modelPr
   return (
     <section className="panel" aria-labelledby="iv-title">
       <h2 id="iv-title">
-        What does the market expect? <Term name="impliedVol">Implied volatility</Term>
+        <Term name="impliedVol">Implied volatility</Term> from a market price
       </h2>
       <p className="hint">
         Enter the price you see in the market. The solver works backwards to the volatility behind it.

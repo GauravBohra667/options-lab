@@ -190,7 +190,7 @@ export function Simulator() {
               </p>
               <ul className="reasons">
                 {why.details.map((detail) => (
-                  <li key={detail}>{detail}</li>
+                  <li key={detail}>{keepSigns(detail)}</li>
                 ))}
               </ul>
               <Breakdown
@@ -240,6 +240,9 @@ export function Simulator() {
     </>
   )
 }
+
+/** Stops a line from breaking between a minus sign and its number. */
+const keepSigns = (text: string) => text.replaceAll('\u2212$', '\u2212\u2060$')
 
 /** The newest value that was not null. */
 function useLast<T>(value: T | null): T | null {

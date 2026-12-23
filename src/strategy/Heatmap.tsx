@@ -77,7 +77,7 @@ export function Heatmap({ columns, spots, values, now, volShift }: Props) {
                         flat
                           ? undefined
                           : {
-                              background: `color-mix(in srgb, var(${value > 0 ? '--profit' : '--loss'}) ${(8 + 47 * strength).toFixed(0)}%, var(--panel))`,
+                              background: `color-mix(in srgb, var(${value > 0 ? '--profit' : '--loss'}) ${(8 + 47 * strength).toFixed(0)}%, var(--page))`,
                             }
                       }
                     >

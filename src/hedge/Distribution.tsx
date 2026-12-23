@@ -14,7 +14,7 @@ interface Props {
   current: number
 }
 
-/** How often each result came up. Blue bars made money and red bars lost it. */
+/** How often each result came up. Green bars made money and red bars lost it. */
 export function Distribution({ profits, mean, current }: Props) {
   const [frame, width] = useWidth<HTMLDivElement>()
   const [active, setActive] = useState<number | null>(null)
@@ -86,7 +86,6 @@ export function Distribution({ profits, mean, current }: Props) {
               y={y(bar.count)}
               width={Math.max(1, x(bar.to) - x(bar.from) - 2)}
               height={HEIGHT - PAD.bottom - y(bar.count)}
-              rx={2}
             />
           ))}
           <line className="zero" x1={PAD.left} x2={width - PAD.right} y1={HEIGHT - PAD.bottom} y2={HEIGHT - PAD.bottom} />
@@ -99,7 +98,9 @@ export function Distribution({ profits, mean, current }: Props) {
             </text>
           ))}
           {markers.map((marker) => {
-            const flip = marker.at > width - 90
+            // Point the label away from the other line when they are close.
+            const crowded = markers.some((other) => other.at > marker.at && other.at - marker.at < 80)
+            const flip = marker.at > width - 90 || (crowded && marker.at > 90)
             return (
               <g key={marker.name}>
                 <line className={marker.tone} x1={marker.at} x2={marker.at} y1={marker.top - 9} y2={HEIGHT - PAD.bottom} />
@@ -113,7 +114,7 @@ export function Distribution({ profits, mean, current }: Props) {
       </div>
       <figcaption className="hint" data-testid="bar">
         {active === null
-          ? 'Blue bars made money and red bars lost it. The end bars include anything more extreme.'
+          ? 'Green bars made money and red bars lost it. The end bars include anything more extreme.'
           : describe(bars[index]!, index)}
       </figcaption>
     </figure>
