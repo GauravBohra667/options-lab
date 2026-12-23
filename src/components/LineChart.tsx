@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, type PointerEvent, useEffect, useId, useRef, useState } from 'react'
 import { niceTicks } from '../lib/ticks'
 
 export interface Series {
@@ -16,15 +16,22 @@ interface Props {
   markers: { name: string; x: number }[]
   formatX(value: number): string
   formatY(value: number): string
+  /** Shorter values for the axis. Defaults to `formatY`. */
+  formatTick?(value: number): string
+  /** Points to mark on the zero line, such as break-evens. */
+  zeros?: { name: string; at: number[] }
+  /** Shade this series against zero and name the two sides. */
+  shade?: { series: number; above: string; below: string }
   /** Where the readout starts before anyone touches the chart. */
   start: number
 }
 
 const HEIGHT = 300
-const PAD = { top: 26, right: 14, bottom: 34, left: 52 }
+const PAD = { top: 26, right: 14, bottom: 34, left: 58 }
 
 /** A line chart with a pointer and keyboard readout, plus a table view. */
-export function LineChart({ label, xName, x, series, markers, formatX, formatY, start }: Props) {
+export function LineChart({ label, xName, x, series, markers, formatX, formatY, formatTick = formatY, zeros, shade, start }: Props) {
+  const clipId = useId()
   const frame = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(640)
   const [active, setActive] = useState<number | null>(null)
@@ -39,12 +46,16 @@ export function LineChart({ label, xName, x, series, markers, formatX, formatY, 
 
   const xMin = x[0] ?? 0
   const xMax = x[x.length - 1] ?? 1
-  const highest = Math.max(...series.flatMap((s) => s.values), 0.01)
-  const yTicks = niceTicks(0, highest * 1.02, 4)
-  const yMax = Math.max(highest * 1.05, yTicks[yTicks.length - 1] ?? 0)
+  const all = series.flatMap((s) => s.values)
+  const highest = Math.max(...all, 0)
+  const lowest = Math.min(...all, 0)
+  const room = Math.max(highest - lowest, 0.01) * 0.06
+  const yMin = lowest < 0 ? lowest - room : 0
+  const yMax = highest + room
+  const yTicks = niceTicks(yMin, yMax, 5)
   const xTicks = niceTicks(xMin, xMax, width < 460 ? 4 : 7)
   const toX = (value: number) => PAD.left + ((value - xMin) / (xMax - xMin)) * (width - PAD.left - PAD.right)
-  const toY = (value: number) => HEIGHT - PAD.bottom - (value / yMax) * (HEIGHT - PAD.top - PAD.bottom)
+  const toY = (value: number) => HEIGHT - PAD.bottom - ((value - yMin) / (yMax - yMin)) * (HEIGHT - PAD.top - PAD.bottom)
   const path = (values: number[]) =>
     values.map((v, i) => `${i ? 'L' : 'M'}${toX(x[i]!).toFixed(1)},${toY(v).toFixed(1)}`).join('')
 
@@ -82,6 +93,12 @@ export function LineChart({ label, xName, x, series, markers, formatX, formatY, 
             {s.name}
           </li>
         ))}
+        {zeros && zeros.at.length > 0 && (
+          <li>
+            <span className="key-dot" aria-hidden="true" />
+            {zeros.name}
+          </li>
+        )}
       </ul>
       <div
         ref={frame}
@@ -100,11 +117,37 @@ export function LineChart({ label, xName, x, series, markers, formatX, formatY, 
         onKeyDown={onKey}
       >
         <svg width={width} height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} aria-hidden="true">
+          {shade && series[shade.series] && (
+            <>
+              <clipPath id={`${clipId}-above`}>
+                <rect x={PAD.left} y={0} width={width} height={toY(0)} />
+              </clipPath>
+              <clipPath id={`${clipId}-below`}>
+                <rect x={PAD.left} y={toY(0)} width={width} height={HEIGHT} />
+              </clipPath>
+              {(['above', 'below'] as const).map((side) => (
+                <path
+                  key={side}
+                  className={`shade-${side}`}
+                  clipPath={`url(#${clipId}-${side})`}
+                  d={`${path(series[shade.series]!.values)}L${toX(xMax)},${toY(0)}L${toX(xMin)},${toY(0)}Z`}
+                />
+              ))}
+              <text className="tick" x={PAD.left + 6} y={toY(0) - 7}>
+                {shade.above}
+              </text>
+              {lowest < 0 && (
+                <text className="tick" x={PAD.left + 6} y={toY(0) + 16}>
+                  {shade.below}
+                </text>
+              )}
+            </>
+          )}
           {yTicks.map((tick) => (
             <g key={tick}>
-              <line className="grid" x1={PAD.left} x2={width - PAD.right} y1={toY(tick)} y2={toY(tick)} />
+              <line className={tick === 0 ? 'zero' : 'grid'} x1={PAD.left} x2={width - PAD.right} y1={toY(tick)} y2={toY(tick)} />
               <text className="tick" x={PAD.left - 8} y={toY(tick) + 4} textAnchor="end">
-                {formatY(tick).replace(/\.00$/, '')}
+                {formatTick(tick).replace(/\.00$/, '')}
               </text>
             </g>
           ))}
@@ -139,6 +182,11 @@ export function LineChart({ label, xName, x, series, markers, formatX, formatY, 
           {series.map((s) => (
             <path key={s.name} className={`line line-${s.tone}`} d={path(s.values)} />
           ))}
+          {zeros?.at
+            .filter((at) => at >= xMin && at <= xMax)
+            .map((at) => (
+              <circle key={at} className="zero-dot" cx={toX(at)} cy={toY(0)} r={5} />
+            ))}
           {active !== null && (
             <line className="cross" x1={toX(x[index]!)} x2={toX(x[index]!)} y1={PAD.top} y2={HEIGHT - PAD.bottom} />
           )}

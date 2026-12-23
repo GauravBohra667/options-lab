@@ -17,6 +17,10 @@ pub enum EngineError {
     BadRate = 6,
     /// Tree steps must be between 1 and `MAX_STEPS`.
     BadSteps = 7,
+    /// A position needs between 1 and `MAX_LEGS` legs.
+    BadLegs = 8,
+    /// Quantities and the contract multiplier must be above zero, up to a million.
+    BadQuantity = 9,
     /// Market price is not a positive number.
     BadPrice = 10,
     /// Market price is below the no-arbitrage minimum.

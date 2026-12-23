@@ -1,4 +1,4 @@
-import type { Contract, European, Kind } from '../engine/protocol'
+import type { Contract, Kind, RawGreeks } from '../engine/protocol'
 
 /** What the visitor types: calendar days, and percentages. */
 export interface Inputs {
@@ -40,7 +40,7 @@ export interface EverydayGreeks {
   rho: number
 }
 
-export function toEverydayGreeks(raw: European): EverydayGreeks {
+export function toEverydayGreeks(raw: RawGreeks): EverydayGreeks {
   return {
     delta: raw.delta,
     gamma: raw.gamma,

@@ -2,7 +2,17 @@
  * Calls the compiled Rust engine. Inputs and outputs are blocks of numbers
  * whose layouts are documented beside each function in `engine/src/ffi.rs`.
  */
-import { type American, type Contract, ERROR_MESSAGES, EngineError, type European, type ImpliedVol } from './protocol'
+import {
+  type American,
+  type Contract,
+  ERROR_MESSAGES,
+  EngineError,
+  type EnginePosition,
+  type European,
+  type ImpliedVol,
+  type PositionSummary,
+  type Scenario,
+} from './protocol'
 
 type Call = (input: number, output: number, count?: number) => number
 
@@ -14,9 +24,25 @@ interface Exports {
   american: Call
   solve_vol: Call
   price_curve: Call
+  position_summary: Call
+  position_grid: Call
 }
 
+type CallName = Exclude<keyof Exports, 'memory' | 'alloc_f64' | 'free_f64'>
+
 const pack = (c: Contract) => [c.kind === 'call' ? 0 : 1, c.spot, c.strike, c.time, c.rate, c.dividend, c.vol]
+
+const MAX_LEGS = 6
+const MAX_EDGES = MAX_LEGS + 2
+const INSTRUMENTS = { call: 0, put: 1, stock: 2 }
+
+function packPosition(p: EnginePosition): number[] {
+  const legs = p.legs
+    .slice(0, MAX_LEGS)
+    .flatMap((leg) => [INSTRUMENTS[leg.instrument], leg.quantity, leg.strike, leg.vol, leg.entry ?? NaN])
+  const unused = new Array<number>(MAX_LEGS * 5 - legs.length).fill(0)
+  return [p.spot, p.time, p.rate, p.dividend, p.multiplier, p.legs.length, ...legs, ...unused]
+}
 
 export class Engine {
   private readonly wasm: Exports
@@ -25,7 +51,7 @@ export class Engine {
     this.wasm = instance.exports as unknown as Exports
   }
 
-  private run(name: 'european' | 'american' | 'solve_vol' | 'price_curve', input: number[], outputLength: number) {
+  private run(name: CallName, input: number[], outputLength: number) {
     const { wasm } = this
     const inPointer = wasm.alloc_f64(input.length)
     const outPointer = wasm.alloc_f64(outputLength)
@@ -71,5 +97,47 @@ export class Engine {
   /** Values across many share prices. Zero steps means European. */
   curve(contract: Contract, spots: number[], steps: number): number[] {
     return this.run('price_curve', [...pack(contract), steps, ...spots], spots.length)
+  }
+
+  positionSummary(position: EnginePosition, scenario: Scenario): PositionSummary {
+    const output = this.run(
+      'position_summary',
+      [...packPosition(position), scenario.spot, scenario.time, scenario.volShift],
+      5 + 2 * MAX_LEGS + 3 * MAX_EDGES + 6,
+    )
+    let next = 0
+    const take = (size: number, used = size) => {
+      const block = output.slice(next, next + used)
+      next += size
+      return block
+    }
+    const [cost, maxProfit, minProfit, breakEvenCount, rangeCount] = take(5) as [number, number, number, number, number]
+    const entries = take(MAX_LEGS, position.legs.length)
+    const legValues = take(MAX_LEGS, position.legs.length)
+    const breakEvens = take(MAX_EDGES, breakEvenCount)
+    const from = take(MAX_EDGES, rangeCount)
+    const to = take(MAX_EDGES, rangeCount)
+    const [profit, delta, gamma, vega, theta, rho] = take(6) as [number, number, number, number, number, number]
+    return {
+      cost,
+      maxProfit,
+      minProfit,
+      breakEvens,
+      profitRanges: from.map((start, i) => ({ from: start, to: to[i]! })),
+      entries,
+      legValues,
+      profit,
+      greeks: { delta, gamma, vega, theta, rho },
+    }
+  }
+
+  /** Profit at each share price, one row per time. */
+  positionGrid(position: EnginePosition, times: number[], spots: number[], volShift: number): number[][] {
+    const cells = this.run(
+      'position_grid',
+      [...packPosition(position), volShift, times.length, ...times, ...spots],
+      times.length * spots.length,
+    )
+    return times.map((_, row) => cells.slice(row * spots.length, (row + 1) * spots.length))
   }
 }

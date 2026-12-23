@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
   page.on('console', (message) => message.type() === 'error' && problems.push(message.text()))
   page.on('pageerror', (error) => problems.push(error.message))
   page.on('requestfailed', (request) => problems.push(`${request.url()} ${request.failure()?.errorText}`))
-  await page.goto('./')
+  await page.goto('./#price')
   await expect(page.getByTestId('price')).toHaveText(/^\$\d/)
   test.info().annotations.push({ type: 'problems', description: '' })
   ;(page as unknown as { problems: string[] }).problems = problems

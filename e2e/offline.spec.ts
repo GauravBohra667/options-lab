@@ -10,8 +10,10 @@ const waitForOfflineCopy = (page: import('@playwright/test').Page) =>
     await navigator.serviceWorker.ready
   })
 
+const version = (page: import('@playwright/test').Page) => page.locator('meta[name="version"]')
+
 test('works offline after the first visit, engine included', async ({ page, context }) => {
-  await page.goto('./')
+  await page.goto('./#price')
   await expect(page.getByTestId('price')).toHaveText(/^\$\d/)
   await waitForOfflineCopy(page)
   await context.setOffline(true)
@@ -19,6 +21,9 @@ test('works offline after the first visit, engine included', async ({ page, cont
   await page.getByRole('textbox', { name: 'Volatility' }).fill('50')
   await expect(page.getByTestId('price')).toHaveText(/^\$\d/)
   await expect(page.getByRole('textbox', { name: 'Volatility' })).toHaveValue('50')
+  await page.getByRole('link', { name: 'Strategies' }).click()
+  await page.getByRole('button', { name: 'Iron condor' }).click()
+  await expect(page.getByTestId('break-even')).toHaveText(/^\$\d.* and \$\d/)
 })
 
 test('is installable', async ({ page, request }) => {
@@ -63,7 +68,7 @@ test.describe('publishing an update', () => {
       url: `http://localhost:${(server.address() as AddressInfo).port}/options-lab/`,
       publish() {
         const page = join(folder, 'index.html')
-        writeFileSync(page, readFileSync(page, 'utf8').replace(/<title>.*?<\/title>/, '<title>New version</title>'))
+        writeFileSync(page, readFileSync(page, 'utf8').replace(/(name="version" content=")[^"]+/, '$1new-version'))
         const worker = join(folder, 'sw.js')
         const before = readFileSync(worker, 'utf8')
         const after = before.replace(/(url:"index\.html",revision:")[^"]+/, '$1updated').replace(/(revision:")[^"]+(",url:"index\.html")/, '$1updated$2')
@@ -78,16 +83,18 @@ test.describe('publishing an update', () => {
     }
   }
 
-  test('returning visitors get the new version by themselves', async ({ page }) => {
+  test('returning visitors get the new version by themselves', async ({ page, context }) => {
     const site = await host()
     try {
       await page.goto(site.url)
       await waitForOfflineCopy(page)
       await page.reload()
-      await expect(page).toHaveTitle(/Options Lab/)
+      await expect(version(page)).not.toHaveAttribute('content', 'new-version')
       site.publish()
-      await page.goto(site.url)
-      await expect(page).toHaveTitle('New version', { timeout: 15_000 })
+      await page.close()
+      const later = await context.newPage()
+      await later.goto(site.url)
+      await expect(version(later)).toHaveAttribute('content', 'new-version', { timeout: 15_000 })
     } finally {
       site.close()
     }
@@ -96,7 +103,7 @@ test.describe('publishing an update', () => {
   test('someone mid-task is asked first and keeps their inputs', async ({ page }) => {
     const site = await host()
     try {
-      await page.goto(site.url)
+      await page.goto(`${site.url}#price`)
       await waitForOfflineCopy(page)
       await page.reload()
       await page.getByRole('textbox', { name: 'Share price' }).click()
@@ -108,9 +115,9 @@ test.describe('publishing an update', () => {
       })
       const button = page.getByRole('button', { name: 'Update now' })
       await expect(button).toBeVisible({ timeout: 15_000 })
-      await expect(page).toHaveTitle(/Options Lab/)
+      await expect(version(page)).not.toHaveAttribute('content', 'new-version')
       await button.click()
-      await expect(page).toHaveTitle('New version', { timeout: 15_000 })
+      await expect(version(page)).toHaveAttribute('content', 'new-version', { timeout: 15_000 })
       await expect(page.getByRole('textbox', { name: 'Share price' })).toHaveValue('88')
     } finally {
       site.close()

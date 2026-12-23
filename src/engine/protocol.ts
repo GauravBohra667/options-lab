@@ -47,7 +47,70 @@ export interface ImpliedVol {
   vega: number
 }
 
+export type Instrument = Kind | 'stock'
+
+/** One leg in the engine's units. Mirrors `Leg` in `engine/src/position.rs`. */
+export interface EngineLeg {
+  instrument: Instrument
+  /** Contracts, or shares for stock. Negative when sold. */
+  quantity: number
+  strike: number
+  vol: number
+  /** Price per share when opened. Null uses the model price. */
+  entry: number | null
+}
+
+export interface EnginePosition {
+  spot: number
+  time: number
+  rate: number
+  dividend: number
+  multiplier: number
+  legs: EngineLeg[]
+}
+
+export interface Scenario {
+  spot: number
+  time: number
+  volShift: number
+}
+
+/** Raw derivatives of the whole position, in dollars. */
+export type RawGreeks = Pick<European, 'delta' | 'gamma' | 'vega' | 'theta' | 'rho'>
+
+export interface PositionSummary {
+  /** Cash paid to open. Negative when received. */
+  cost: number
+  /** At expiry. Infinite when unlimited. */
+  maxProfit: number
+  minProfit: number
+  breakEvens: number[]
+  /** Share prices at expiry that make a profit. The last can end at infinity. */
+  profitRanges: { from: number; to: number }[]
+  entries: number[]
+  /** The rest describe the scenario. */
+  legValues: number[]
+  profit: number
+  greeks: RawGreeks
+}
+
 export interface Requests {
+  position: {
+    params: {
+      position: EnginePosition
+      scenario: Scenario
+      spots: number[]
+      heatTimes: number[]
+      heatSpots: number[]
+    }
+    result: {
+      summary: PositionSummary
+      atExpiry: number[]
+      inScenario: number[]
+      /** One row per time, one value per heatmap price. */
+      heat: number[][]
+    }
+  }
   quote: {
     params: { contract: Contract; american: boolean; steps: number; spots: number[]; curveSteps: number }
     result: { european: European; american: American | null; curve: number[] }
@@ -77,6 +140,8 @@ export const ERROR_MESSAGES: Record<number, string> = {
   5: 'Volatility must be between 0% and 1,000%.',
   6: 'Interest rate and dividend yield must be between -100% and 100%.',
   7: 'The tree needs between 1 and 5,000 steps.',
+  8: 'A position needs between 1 and 6 legs.',
+  9: 'Quantities and the contract multiplier must be above zero.',
   10: 'Enter a market price above zero.',
   11: 'This price is too low to be real. Buying at it would lock in a risk-free profit, so no volatility can explain it.',
   12: 'This price is too high to be real. No option can be worth this much, however volatile the share.',

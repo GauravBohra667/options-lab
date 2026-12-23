@@ -11,6 +11,7 @@ use crate::bsm::{Contract, Kind, greeks, price};
 use crate::error::EngineError;
 use crate::implied::implied_vol;
 use crate::normal::cdf;
+use crate::position::{Instrument, Leg, MAX_LEGS, Position, Scenario};
 
 /// kind (0 call, 1 put), spot, strike, time, rate, dividend, vol
 const OPTION_LEN: usize = 7;
@@ -149,4 +150,111 @@ pub unsafe extern "C" fn price_curve(input: *const f64, output: *mut f64, count:
         };
         Ok(())
     }))
+}
+
+/// spot, time, rate, dividend, multiplier, leg count, then `MAX_LEGS` legs of
+/// 5 values each: instrument (0 call, 1 put, 2 stock), signed quantity, strike,
+/// vol, entry price (NaN for the model price). Unused legs are ignored.
+const LEG_LEN: usize = 5;
+const POSITION_LEN: usize = 6 + LEG_LEN * MAX_LEGS;
+
+/// At most one break-even per bend: `MAX_LEGS` strikes, a price of zero, and
+/// one beyond the last strike.
+const MAX_EDGES: usize = MAX_LEGS + 2;
+const SUMMARY_LEN: usize = 5 + 2 * MAX_LEGS + 3 * MAX_EDGES + 6;
+
+fn parse_position(input: &[f64]) -> Position {
+    let count = (input[5].max(0.0) as usize).min(MAX_LEGS);
+    Position {
+        spot: input[0],
+        time: input[1],
+        rate: input[2],
+        dividend: input[3],
+        multiplier: input[4],
+        legs: input[6..]
+            .as_chunks::<LEG_LEN>()
+            .0
+            .iter()
+            .take(count)
+            .map(|&[instrument, quantity, strike, vol, entry]| Leg {
+                instrument: match instrument {
+                    0.0 => Instrument::Option(Kind::Call),
+                    1.0 => Instrument::Option(Kind::Put),
+                    _ => Instrument::Stock,
+                },
+                quantity,
+                strike,
+                vol,
+                entry: (!entry.is_nan()).then_some(entry),
+            })
+            .collect(),
+    }
+}
+
+/// Input: the position, then the scenario's spot, time and vol shift. Output:
+/// cost, max profit, min profit, break-even count, profit range count; then
+/// fixed-size blocks of entries, leg values, break-evens, range starts, range
+/// ends; then profit, delta, gamma, vega, theta, rho in the scenario.
+///
+/// # Safety
+/// `input` must hold 39 values and `output` have room for 47.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn position_summary(input: *const f64, output: *mut f64) -> i32 {
+    let (input, output) = unsafe { (read(input, POSITION_LEN + 3), write(output, SUMMARY_LEN)) };
+    let position = parse_position(input);
+    let [spot, time, vol_shift] = [0, 1, 2].map(|i| input[POSITION_LEN + i]);
+    let scenario = Scenario {
+        spot,
+        time,
+        vol_shift,
+    };
+    status(position.summary().and_then(|summary| {
+        let valued = position.value(&scenario)?;
+        let ranges = &summary.profit_ranges;
+        output.fill(0.0);
+        output[..5].copy_from_slice(&[
+            summary.cost,
+            summary.max_profit,
+            summary.min_profit,
+            summary.break_evens.len() as f64,
+            ranges.len() as f64,
+        ]);
+        let mut rest = &mut output[5..];
+        let mut block = |size: usize, values: &mut dyn Iterator<Item = f64>| {
+            let (now, later) = core::mem::take(&mut rest).split_at_mut(size);
+            now.iter_mut().zip(values).for_each(|(slot, v)| *slot = v);
+            rest = later;
+        };
+        block(MAX_LEGS, &mut summary.entries.iter().copied());
+        block(MAX_LEGS, &mut valued.leg_values.iter().copied());
+        block(MAX_EDGES, &mut summary.break_evens.iter().copied());
+        block(MAX_EDGES, &mut ranges.iter().map(|r| r.0));
+        block(MAX_EDGES, &mut ranges.iter().map(|r| r.1));
+        let g = valued.greeks;
+        block(
+            6,
+            &mut [valued.profit, g.delta, g.gamma, g.vega, g.theta, g.rho].into_iter(),
+        );
+        Ok(())
+    }))
+}
+
+/// Input: the position, vol shift, number of times, then the times and the
+/// spots. Output: `count` profits, all spots for the first time, then the next.
+///
+/// # Safety
+/// `input` must hold 38 values, plus the times, plus `count / times` spots.
+/// `output` must have room for `count`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn position_grid(input: *const f64, output: *mut f64, count: usize) -> i32 {
+    let head = unsafe { read(input, POSITION_LEN + 2) };
+    let times = head[POSITION_LEN + 1] as usize;
+    if times == 0 {
+        return EngineError::NotFinite as i32;
+    }
+    let spots = count / times;
+    let input = unsafe { read(input, POSITION_LEN + 2 + times + spots) };
+    let output = unsafe { write(output, count) };
+    let (times, spots) = input[POSITION_LEN + 2..].split_at(times);
+    status(parse_position(input).profit_grid(times, spots, input[POSITION_LEN], output))
 }

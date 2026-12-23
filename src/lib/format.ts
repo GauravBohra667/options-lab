@@ -19,6 +19,24 @@ export function money(value: number): string {
   return `${sign}$${size.toFixed(Math.min(7, 1 - Math.floor(Math.log10(size))))}`
 }
 
+/** Money with a sign on both sides, so profit and loss never rely on colour. */
+export function signedMoney(value: number): string {
+  // Half a cent of profit is rounding, not a result.
+  if (Math.abs(value) < 0.005) return '$0.00'
+  return value > 0 ? `+${money(value)}` : money(value)
+}
+
+/** A short signed amount for tight spaces: +$85, \u2212$1.2K. */
+export function shortMoney(value: number, signed = true): string {
+  const size = Math.abs(value)
+  const text = size.toLocaleString('en-US', {
+    notation: size >= 10_000 ? 'compact' : 'standard',
+    maximumFractionDigits: size >= 10_000 ? 1 : size >= 10 ? 0 : size >= 1 ? 1 : 2,
+  })
+  if (text === '0') return '$0'
+  return `${value < 0 ? MINUS : signed ? '+' : ''}$${text}`
+}
+
 export function number(value: number, decimals: number): string {
   if (Number.isNaN(value)) return 'Undefined'
   if (!Number.isFinite(value)) return value > 0 ? '\u221e' : `${MINUS}\u221e`

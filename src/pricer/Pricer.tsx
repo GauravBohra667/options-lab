@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { EngineProblem } from '../components/EngineProblem'
+import { GreekTiles } from '../components/GreekTiles'
 import { LineChart } from '../components/LineChart'
 import { NumberField } from '../components/NumberField'
 import { Segmented } from '../components/Segmented'
 import { Term } from '../components/Term'
 import { useEngine } from '../engine/useEngine'
-import { days, money, number } from '../lib/format'
+import { days, money } from '../lib/format'
 import { type Inputs, toContract, toEverydayGreeks } from '../lib/units'
 import { ImpliedVolCard } from './ImpliedVolCard'
 import { Maths } from './Maths'
@@ -80,7 +82,7 @@ export function Pricer() {
   )
 
   return (
-    <div className="pricer">
+    <div className="workbench">
       <section className="panel controls" aria-labelledby="controls-title">
         <h2 id="controls-title">Your option</h2>
         <Segmented
@@ -257,7 +259,7 @@ export function Pricer() {
               {isAmerican && (
                 <p className="hint">These are for the European version. American Greeks can differ, most of all when early exercise is likely.</p>
               )}
-              <Greeks greeks={toEverydayGreeks(result.european)} />
+              <GreekTiles greeks={toEverydayGreeks(result.european)} />
             </section>
           </>
         )}
@@ -332,45 +334,4 @@ function EarlyExercise({ inputs, premium, exerciseNow }: { inputs: Inputs; premi
         : 'The premium exists because using the put early gets you the strike price sooner, and that cash earns interest.'
   }
   return <p className="hint">{text}</p>
-}
-
-function Greeks({ greeks }: { greeks: ReturnType<typeof toEverydayGreeks> }) {
-  const undefinedNote = 'Undefined exactly at the strike with no time or volatility left'
-  const tiles = [
-    { term: 'delta', name: 'Delta', value: greeks.delta, digits: 3, unit: '$ per $1 rise in the share' },
-    { term: 'gamma', name: 'Gamma', value: greeks.gamma, digits: 4, unit: 'change in delta per $1 rise' },
-    { term: 'vega', name: 'Vega', value: greeks.vega, digits: 3, unit: '$ per 1 point rise in volatility' },
-    { term: 'theta', name: 'Theta', value: greeks.theta, digits: 3, unit: '$ per calendar day' },
-    { term: 'rho', name: 'Rho', value: greeks.rho, digits: 3, unit: '$ per 1 point rise in interest rate' },
-  ] as const
-  return (
-    <dl className="greeks">
-      {tiles.map((tile) => (
-        <div key={tile.name}>
-          <dt>
-            <Term name={tile.term}>{tile.name}</Term>
-          </dt>
-          <dd>
-            <span className="greek-value" data-testid={tile.term}>
-              {number(tile.value, tile.digits)}
-            </span>
-            <span className="unit">{Number.isNaN(tile.value) ? undefinedNote : tile.unit}</span>
-          </dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
-
-function EngineProblem({ message, fatal }: { message: string; fatal: boolean }) {
-  return (
-    <div className="engine-problem" role="alert">
-      <p>{message}</p>
-      {fatal && (
-        <button type="button" className="quiet-button" onClick={() => location.reload()}>
-          Reload the page
-        </button>
-      )}
-    </div>
-  )
 }

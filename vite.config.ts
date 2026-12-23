@@ -53,7 +53,7 @@ export default defineConfig({
       manifest: {
         name: 'Options Lab',
         short_name: 'Options Lab',
-        description: 'Price options and see what moves them.',
+        description: 'Build option strategies and see what they could make or lose.',
         lang: 'en',
         start_url: '.',
         scope: '.',

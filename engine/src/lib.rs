@@ -13,8 +13,10 @@ pub mod error;
 pub mod ffi;
 pub mod implied;
 pub mod normal;
+pub mod position;
 
 pub use american::{AmericanResult, price_american};
 pub use bsm::{Contract, Greeks, Kind, greeks, price};
 pub use error::EngineError;
 pub use implied::{ImpliedVol, implied_vol};
+pub use position::{Instrument, Leg, Position, Scenario, Summary, Valuation};

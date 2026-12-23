@@ -23,15 +23,33 @@ function quote(engine: Engine, params: Requests['quote']['params']): Requests['q
   }
 }
 
+function position(engine: Engine, params: Requests['position']['params']): Requests['position']['result'] {
+  const { scenario, spots, heatTimes, heatSpots } = params
+  const [atExpiry] = engine.positionGrid(params.position, [0], spots, 0) as [number[]]
+  const [inScenario] = engine.positionGrid(params.position, [scenario.time], spots, scenario.volShift) as [number[]]
+  return {
+    summary: engine.positionSummary(params.position, scenario),
+    atExpiry,
+    inScenario,
+    heat: engine.positionGrid(params.position, heatTimes, heatSpots, scenario.volShift),
+  }
+}
+
+function answer(engine: Engine, message: RequestMessage) {
+  switch (message.name) {
+    case 'quote':
+      return quote(engine, message.params)
+    case 'impliedVol':
+      return engine.impliedVol(message.params.contract, message.params.marketPrice)
+    case 'position':
+      return position(engine, message.params)
+  }
+}
+
 self.onmessage = async ({ data }: MessageEvent<RequestMessage>) => {
   let response: ResponseMessage
   try {
-    const engine = await ready
-    const result =
-      data.name === 'quote'
-        ? quote(engine, data.params)
-        : engine.impliedVol(data.params.contract, data.params.marketPrice)
-    response = { id: data.id, ok: true, result }
+    response = { id: data.id, ok: true, result: answer(await ready, data) }
   } catch (error) {
     response = {
       id: data.id,

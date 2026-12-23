@@ -42,7 +42,7 @@ await draw(
   630,
   `<div style="background:#0d1014;color:#e8eaed;width:1200px;height:630px;padding:72px;position:relative">
     <div style="display:flex;align-items:center;gap:20px;font-size:34px;font-weight:600">${sized(64)}Options Lab</div>
-    <div style="font-size:76px;font-weight:600;letter-spacing:-2.5px;line-height:1.05;margin-top:56px;width:640px">See what an option is really worth.</div>
+    <div style="font-size:76px;font-weight:600;letter-spacing:-2.5px;line-height:1.05;margin-top:56px;width:640px">See what a trade could make or lose.</div>
     <div style="font-size:30px;color:#9aa3af;margin-top:30px;width:520px;line-height:1.35">Free, private and right in your browser.</div>
     <svg width="560" height="400" viewBox="0 0 560 400" style="position:absolute;right:0;bottom:60px" fill="none" stroke-linecap="round" stroke-linejoin="round">
       <path d="M20 340H300L540 80" stroke="#5b6573" stroke-width="5"/>

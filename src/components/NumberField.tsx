@@ -11,25 +11,29 @@ interface Props {
   max: number
   /** A narrower, more useful range for the slider. */
   slider?: { min: number; max: number; step: number }
+  /** Only accept whole numbers. */
+  whole?: boolean
+  /** Label above the box, for tight spaces. */
+  stacked?: boolean
   prefix?: string
   suffix?: string
   onChange(value: number): void
 }
 
 /** A number box with an optional slider. Bad input is explained, not applied. */
-export function NumberField({ label, term, value, min, max, slider, prefix, suffix, onChange }: Props) {
+export function NumberField({ label, term, value, min, max, slider, whole = false, stacked = false, prefix, suffix, onChange }: Props) {
   const id = useId()
   // Text being typed. Null when the box simply shows `value`.
   const [draft, setDraft] = useState<string | null>(null)
-  const problem = draft === null ? null : check(draft, min, max)
+  const problem = draft === null ? null : check(draft, min, max, whole)
 
   function edit(text: string) {
     setDraft(text)
-    if (check(text, min, max) === null) onChange(parse(text))
+    if (check(text, min, max, whole) === null) onChange(parse(text))
   }
 
   return (
-    <div className="field">
+    <div className={stacked ? 'field field-stacked' : 'field'}>
       <div className="field-head">
         <span className="field-label">
           <label htmlFor={id} className="visually-hidden">
@@ -60,6 +64,7 @@ export function NumberField({ label, term, value, min, max, slider, prefix, suff
           aria-label={`${label} slider`}
           min={slider.min}
           max={slider.max}
+          disabled={slider.max <= slider.min}
           step={slider.step}
           value={Math.min(slider.max, Math.max(slider.min, value))}
           style={{ '--fill': `${fillPercent(value, slider)}%` } as React.CSSProperties}
@@ -83,9 +88,10 @@ function parse(text: string): number {
   return clean === '' ? NaN : Number(clean)
 }
 
-function check(text: string, min: number, max: number): string | null {
+function check(text: string, min: number, max: number, whole: boolean): string | null {
   const value = parse(text)
   if (!Number.isFinite(value)) return 'Enter a number.'
+  if (whole && !Number.isInteger(value)) return 'Enter a whole number.'
   if (value < min || value > max) {
     return `Enter a number from ${min.toLocaleString('en-US')} to ${max.toLocaleString('en-US')}.`
   }
@@ -93,5 +99,5 @@ function check(text: string, min: number, max: number): string | null {
 }
 
 function fillPercent(value: number, { min, max }: { min: number; max: number }) {
-  return Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100))
+  return max > min ? Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100)) : 0
 }
