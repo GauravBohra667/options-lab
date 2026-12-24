@@ -1,21 +1,22 @@
 import { useEffect, useRef } from 'react'
 import { Amount } from '../components/Amount'
 import { Term } from '../components/Term'
-import type { HedgePath } from '../engine/protocol'
+import type { CrowdPath, HedgePath } from '../engine/protocol'
 import { days as inDays, money, number, signedMoney } from '../lib/format'
 import { type Inputs, STEPS_PER_DAY } from './hedge'
-import { TimeCharts } from './TimeCharts'
+import { madeMoney, TimeCharts } from './TimeCharts'
 import { usePlayback } from './usePlayback'
 
 interface Props {
   path: HedgePath
+  crowd: CrowdPath[]
   strike: number
   frequency: Inputs['frequency']
   /** Changes when a different path or story is chosen, which plays it. */
   playKey: string
 }
 
-export function PathPlayer({ path, strike, frequency, playKey }: Props) {
+export function PathPlayer({ path, crowd, strike, frequency, playKey }: Props) {
   const { at, playing, finished, seek, toggle, restart } = usePlayback(true)
   const played = useRef(playKey)
   useEffect(() => {
@@ -32,6 +33,7 @@ export function PathPlayer({ path, strike, frequency, playKey }: Props) {
   const profit = path.profits[index]!
   const totalDays = steps / STEPS_PER_DAY
   const day = Math.floor(index / STEPS_PER_DAY)
+  const winners = crowd.filter((other) => madeMoney(other)).length
   const holding =
     frequency === 'never' ? 'No hedge' : index === steps ? 'Hedge closed' : `${number(Math.abs(shares), 1)} shares ${shares < 0 ? 'sold short' : 'held'}`
 
@@ -79,7 +81,21 @@ export function PathPlayer({ path, strike, frequency, playKey }: Props) {
           onChange={(event) => seek(Number(event.target.value) / steps)}
         />
       </div>
-      <TimeCharts path={path} strike={strike} step={step} onSeek={seek} />
+      <ul className="legend crowd-legend" data-testid="crowd">
+        <li>
+          <span className="key key-ink" aria-hidden="true" />
+          This path
+        </li>
+        <li>
+          <span className="key key-up" aria-hidden="true" />
+          {winners} of {crowd.length} futures made money
+        </li>
+        <li>
+          <span className="key key-down" aria-hidden="true" />
+          {crowd.length - winners} lost money
+        </li>
+      </ul>
+      <TimeCharts path={path} crowd={crowd} strike={strike} step={step} onSeek={seek} />
       <details className="table-view">
         <summary>View as a table</summary>
         <div className="table-scroll" tabIndex={0} role="region" aria-label="This path, as a table">

@@ -52,7 +52,10 @@ function answer(engine: Engine, message: RequestMessage) {
     case 'chain':
       return engine.chain(message.params.market, message.params.quotes)
     case 'hedgePath':
-      return engine.hedgePath(message.params.hedge, message.params.path)
+      return {
+        path: engine.hedgePath(message.params.hedge, message.params.path),
+        crowd: engine.hedgeCrowd(message.params.hedge, message.params.crowd),
+      }
     case 'hedgeBatch':
       return engine.hedgeBatch(message.params.hedge, message.params.first, message.params.count)
   }

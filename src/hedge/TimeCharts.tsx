@@ -1,6 +1,6 @@
 import { memo, type PointerEvent, useId, useMemo } from 'react'
 import { useWidth } from '../components/useWidth'
-import type { HedgePath } from '../engine/protocol'
+import type { CrowdPath, HedgePath } from '../engine/protocol'
 import { money, number, shortMoney } from '../lib/format'
 import { niceTicks } from '../lib/ticks'
 import { STEPS_PER_DAY } from './hedge'
@@ -9,14 +9,18 @@ const PAD = { top: 8, right: 14, bottom: 8, left: 58 }
 
 interface Props {
   path: HedgePath
+  /** Other futures, drawn behind this one. */
+  crowd: CrowdPath[]
   strike: number
   /** Position along the path, in steps. */
   step: number
   onSeek(fraction: number): void
 }
 
-/** Price, hedge and running profit, one above the other on the same days. */
-export function TimeCharts({ path, strike, step, onSeek }: Props) {
+export const madeMoney = (path: CrowdPath) => path.profits[path.profits.length - 1]! > 0
+
+/** Price, running profit and hedge, one above the other on the same days. */
+export function TimeCharts({ path, crowd, strike, step, onSeek }: Props) {
   const [frame, width] = useWidth<HTMLDivElement>()
   const steps = path.spots.length - 1
   const days = steps / STEPS_PER_DAY
@@ -33,9 +37,9 @@ export function TimeCharts({ path, strike, step, onSeek }: Props) {
   return (
     // The slider above the charts does the same job for keyboards.
     <div ref={frame} className="time-charts" onPointerDown={onPointer} onPointerMove={onPointer}>
-      <Track {...common} title="Share price, with the strike as a dashed line" height={130} values={path.spots} format={shortPrice} line={strike} />
-      <Track {...common} title="Shares held as the hedge" height={100} values={path.shares} format={shortShares} stepped zero />
-      <Track {...common} title="Running profit or loss" height={140} values={path.profits} format={(v) => shortMoney(v, false)} zero shaded accent />
+      <Track {...common} title="Share price, with the strike as a dashed line" height={165} values={path.spots} crowd={crowd} of="spots" format={shortPrice} line={strike} />
+      <Track {...common} title="Running profit or loss" height={190} values={path.profits} crowd={crowd} of="profits" format={(v) => shortMoney(v, false)} zero />
+      <Track {...common} title="Shares held as the hedge" height={76} values={path.shares} format={shortShares} stepped zero />
       <svg width={width} height={20} aria-hidden="true">
         {niceTicks(0, days, width < 460 ? 4 : 8)
           .filter((day) => Number.isInteger(day))
@@ -49,6 +53,7 @@ export function TimeCharts({ path, strike, step, onSeek }: Props) {
   )
 }
 
+const NOBODY: CrowdPath[] = []
 const shortPrice = (value: number) => money(value).replace(/\.00$/, '')
 const shortShares = (value: number) => number(value, Math.abs(value) < 10 && value !== 0 ? 1 : 0)
 
@@ -65,24 +70,28 @@ interface TrackProps {
   /** Hold each value until the next, as a hedge does. */
   stepped?: boolean
   zero?: boolean
-  shaded?: boolean
-  accent?: boolean
+  crowd?: CrowdPath[]
+  /** Which of the crowd's values to draw. */
+  of?: 'spots' | 'profits'
 }
 
-function Track({ title, width, height, values, step, x, format, line, stepped = false, zero = false, shaded = false, accent = false }: TrackProps) {
+function Track({ title, width, height, values, step, x, format, line, stepped = false, zero = false, crowd = NOBODY, of = 'spots' }: TrackProps) {
   const clip = useId()
   const now = values[Math.round(step)]!
   const { min, max } = useMemo(() => {
     const all = [...values, ...(line === undefined ? [] : [line]), ...(zero ? [0] : [])]
+    for (const other of crowd) all.push(...other[of])
     const [low, high] = [Math.min(...all), Math.max(...all)]
     const room = Math.max(high - low, Math.abs(high) * 1e-4, 1e-6) * 0.08
     return { min: low - room, max: high + room }
-  }, [values, line, zero])
+  }, [values, line, zero, crowd, of])
   const y = (value: number) => height - PAD.bottom - ((value - min) / (max - min)) * (height - PAD.top - PAD.bottom)
 
   return (
     <div className="track">
       <div className="track-title">{title}</div>
+      <div className="track-plot">
+        {crowd.length > 0 && <Crowd {...{ crowd, of, width, height, min, max }} />}
       <svg width={width} height={height} aria-hidden="true">
         {niceTicks(min, max, height < 120 ? 2 : 3).map((tick) => (
           <g key={tick}>
@@ -99,53 +108,65 @@ function Track({ title, width, height, values, step, x, format, line, stepped = 
           <rect x={0} y={0} width={Math.max(0, x)} height={height} />
         </clipPath>
         <g clipPath={`url(#${clip}-seen)`}>
-          <Drawing {...{ values, width, height, min, max, stepped, shaded, accent, clip }} />
+          <Drawing {...{ values, width, height, min, max, stepped, tone: crowd.length > 0 ? 'ink' : 'quiet' }} />
         </g>
         <line className="cross" x1={x} x2={x} y1={0} y2={height} />
-        <circle className={`dot dot-${accent ? 'accent' : 'quiet'}`} cx={x} cy={y(now)} r={5} />
+        <circle className={`dot dot-${crowd.length > 0 ? 'ink' : 'quiet'}`} cx={x} cy={y(now)} r={crowd.length > 0 ? 6 : 5} />
       </svg>
+      </div>
     </div>
   )
 }
 
-interface DrawingProps {
-  values: number[]
+interface Frame {
   width: number
   height: number
   min: number
   max: number
-  stepped: boolean
-  shaded: boolean
-  accent: boolean
-  clip: string
 }
 
+/** Pixel positions for a fraction along the path, and for a value. */
+const scales = ({ width, height, min, max }: Frame) => ({
+  x: (at: number) => (PAD.left + at * (width - PAD.left - PAD.right)).toFixed(1),
+  y: (value: number) =>
+    (height - PAD.bottom - ((value - min) / (max - min)) * (height - PAD.top - PAD.bottom)).toFixed(1),
+})
+
+/**
+ * Other futures, coloured by whether each one ended in profit. It has a layer
+ * of its own, so playing the path in front never redraws it.
+ */
+const Crowd = memo(function Crowd({ crowd, of, ...frame }: Frame & { crowd: CrowdPath[]; of: 'spots' | 'profits' }) {
+  const { x, y } = scales(frame)
+  return (
+    <svg className="crowd" width={frame.width} height={frame.height} aria-hidden="true">
+      {crowd.map((other, i) => (
+        <path
+          key={i}
+          className={madeMoney(other) ? 'crowd-up' : 'crowd-down'}
+          d={other[of].map((value, j) => `${j ? 'L' : 'M'}${x(other.at[j]!)},${y(value)}`).join('')}
+        />
+      ))}
+    </svg>
+  )
+})
+
 /** The whole line. It never changes while playing: only the window over it moves. */
-const Drawing = memo(function Drawing({ values, width, height, min, max, stepped, shaded, accent, clip }: DrawingProps) {
+const Drawing = memo(function Drawing({
+  values,
+  stepped,
+  tone,
+  ...frame
+}: Frame & { values: number[]; stepped: boolean; tone: 'ink' | 'quiet' }) {
+  const { x, y } = scales(frame)
   const last = values.length - 1
-  const x = (i: number) => (PAD.left + (i / last) * (width - PAD.left - PAD.right)).toFixed(1)
-  const y = (value: number) =>
-    (height - PAD.bottom - ((value - min) / (max - min)) * (height - PAD.top - PAD.bottom)).toFixed(1)
   const path = values
-    .map((v, i) => (i === 0 ? `M${x(0)},${y(v)}` : stepped ? `H${x(i)}V${y(v)}` : `L${x(i)},${y(v)}`))
+    .map((v, i) => (i === 0 ? `M${x(0)},${y(v)}` : stepped ? `H${x(i / last)}V${y(v)}` : `L${x(i / last)},${y(v)}`))
     .join('')
-  const zero = Number(y(0))
   return (
     <>
-      {shaded && (
-        <>
-          <clipPath id={`${clip}-above`}>
-            <rect x={0} y={0} width={width} height={Math.max(0, zero)} />
-          </clipPath>
-          <clipPath id={`${clip}-below`}>
-            <rect x={0} y={zero} width={width} height={height} />
-          </clipPath>
-          {(['above', 'below'] as const).map((side) => (
-            <path key={side} className={`shade-${side}`} clipPath={`url(#${clip}-${side})`} d={`${path}L${x(last)},${zero}L${x(0)},${zero}Z`} />
-          ))}
-        </>
-      )}
-      <path className={`line line-${accent ? 'accent' : 'quiet'}`} d={path} />
+      {tone === 'ink' && <path className="line line-halo" d={path} />}
+      <path className={`line line-${tone}`} d={path} />
     </>
   )
 })

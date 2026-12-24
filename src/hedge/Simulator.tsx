@@ -17,6 +17,8 @@ import { type Stats, summarise } from './stats'
 import { useSimulation } from './useSimulation'
 
 const STORAGE_KEY = 'options-lab:hedge'
+/** Other paths drawn behind the one being watched. */
+const CROWD = 60
 
 function restore(): Inputs {
   try {
@@ -42,7 +44,8 @@ export function Simulator() {
   }, [inputs])
 
   const hedge = useMemo(() => toEngine(inputs), [inputs])
-  const { params: shown, result: path, error } = useEngine('hedgePath', { hedge, path: pathNumber })
+  const { params: shown, result: view, error } = useEngine('hedgePath', { hedge, path: pathNumber, crowd: CROWD })
+  const path = view?.path ?? null
   const { simulation, error: simulationError } = useSimulation(hedge, PATHS)
   const stats = useMemo(() => (simulation ? summarise(simulation.profits) : null), [simulation])
 
@@ -177,8 +180,8 @@ export function Simulator() {
             </div>
             {problem && <EngineProblem message={problem.message} fatal={problem.code === null} />}
             {!problem && !path && <p className="waiting">Working…</p>}
-            {!problem && path && shown && pathInputs && (
-              <PathPlayer path={path} strike={shown.hedge.option.strike} frequency={pathInputs.frequency} playKey={String(plays)} />
+            {!problem && view && path && shown && pathInputs && (
+              <PathPlayer path={path} crowd={view.crowd} strike={shown.hedge.option.strike} frequency={pathInputs.frequency} playKey={String(plays)} />
             )}
           </section>
 

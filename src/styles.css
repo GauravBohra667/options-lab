@@ -11,21 +11,24 @@
  */
 :root {
   color-scheme: dark;
-  --page: #15171a;
-  --rail: #1b1e22;
-  --field: #101214;
+  --page: #121417;
+  --rail: #1a1d22;
+  --field: #0d0f11;
   --raised: #262a30;
   --line: #2d3137;
   --control-line: #717a86;
   --ink: #e4e6e9;
   --soft: #a2a9b3;
-  --accent: #5a8cd2;
-  --accent-ink: #8db4ea;
-  --chosen: #263a55;
-  --action: #2f67ae;
-  --action-hover: #3873bf;
-  --profit: #4bb083;
-  --loss: #c94a3a;
+  --accent: #3d7ff0;
+  --accent-ink: #82b0ff;
+  --chosen: #1d3f7c;
+  --action: #1f5fd0;
+  --action-hover: #2c6de0;
+  --profit: #2cb67d;
+  --loss: #d93a2b;
+  /* Brighter, for figures. */
+  --gain-ink: #37cd8f;
+  --lost-ink: #ff6a58;
   --bad: #f19483;
   --shadow: 0 6px 20px rgb(0 0 0 / 0.45);
   --sans: 'Source Sans 3', 'Segoe UI', system-ui, sans-serif;
@@ -45,13 +48,15 @@
   --control-line: #858d98;
   --ink: #1a1d21;
   --soft: #565e69;
-  --accent: #24599c;
-  --accent-ink: #24599c;
-  --chosen: #dbe6f4;
-  --action: #24599c;
-  --action-hover: #1d4a83;
-  --profit: #147f55;
-  --loss: #bd4420;
+  --accent: #1a5fd0;
+  --accent-ink: #1a56bd;
+  --chosen: #d3e2fb;
+  --action: #1a5fd0;
+  --action-hover: #154fae;
+  --profit: #0a8a55;
+  --loss: #cf3517;
+  --gain-ink: #077a4a;
+  --lost-ink: #c42f12;
   --bad: #ab2f16;
   --shadow: 0 6px 20px rgb(20 26 34 / 0.18);
 }
@@ -85,8 +90,8 @@ select {
   color: inherit;
 }
 h1 {
-  font-size: 1.25rem;
-  font-weight: 600;
+  font-size: 1.5rem;
+  font-weight: 700;
   line-height: 1.3;
 }
 h2 {
@@ -617,7 +622,9 @@ summary {
   border-color: var(--control-line);
 }
 .chips button[aria-pressed='true'] {
-  border-color: var(--accent);
+  background: var(--action);
+  border-color: var(--action);
+  color: #fff;
 }
 .notice {
   display: flex;
@@ -660,7 +667,7 @@ summary {
 .moment dd,
 .premium dd,
 .greek-value {
-  font-size: 1.1875rem;
+  font-size: 1.5rem;
   font-weight: 600;
   line-height: 1.35;
 }
@@ -682,13 +689,19 @@ summary {
 .outcome .amount,
 .simulated strong,
 .iv-value {
-  font-size: 1.875rem;
-  font-weight: 600;
-  line-height: 1.2;
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.15;
   overflow-wrap: anywhere;
 }
+.hero,
+.headline .outcome .amount,
+[data-testid='profit'] .amount {
+  font-size: clamp(3rem, 2.4rem + 2vw, 4rem);
+  letter-spacing: -0.02em;
+}
 .hero {
-  margin-top: 0.25rem;
+  margin-top: 0.1rem;
 }
 .hero .waiting {
   font-size: 1rem;
@@ -706,17 +719,17 @@ summary {
 .stats .amount {
   white-space: nowrap;
 }
-.up {
-  color: var(--profit);
+.gain {
+  color: var(--gain-ink);
 }
-.down {
-  color: var(--loss);
+.lost {
+  color: var(--lost-ink);
 }
 .amount .up,
 .amount .down {
-  font-size: 0.65em;
-  margin-right: 0.35em;
-  vertical-align: 0.15em;
+  font-size: 0.55em;
+  margin-right: 0.3em;
+  vertical-align: 0.2em;
 }
 .engine-problem {
   margin-top: 0.6rem;
@@ -784,6 +797,15 @@ summary {
 .key-quiet {
   border-top-color: var(--soft);
 }
+.key-ink {
+  border-top: 3px solid var(--ink);
+}
+.key-up {
+  border-top-color: var(--profit);
+}
+.key-down {
+  border-top-color: var(--loss);
+}
 .key-dashed {
   border-top: 2px dashed var(--soft);
 }
@@ -839,12 +861,25 @@ summary {
 }
 .line {
   fill: none;
-  stroke-width: 1.75;
+  stroke-width: 2;
   stroke-linejoin: round;
 }
 .line-accent {
   stroke: var(--accent);
-  stroke-width: 2;
+  stroke-width: 3;
+}
+.line-ink {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+/* Lifts the watched path clear of the crowd behind it. */
+.line-halo {
+  stroke: var(--page);
+  stroke-width: 6;
+}
+.area {
+  fill: var(--accent);
+  opacity: 0.16;
 }
 .line-quiet {
   stroke: var(--soft);
@@ -855,6 +890,9 @@ summary {
 }
 .dot-accent {
   fill: var(--accent);
+}
+.dot-ink {
+  fill: var(--ink);
 }
 .dot-quiet {
   fill: var(--soft);
@@ -867,13 +905,13 @@ summary {
 .shade-above,
 .shade-below {
   fill: var(--profit);
-  opacity: 0.16;
+  opacity: 0.3;
 }
 .shade-below {
   fill: var(--loss);
 }
 .band {
-  opacity: 0.18;
+  opacity: 0.26;
 }
 .band-accent {
   fill: var(--accent);
@@ -1214,6 +1252,30 @@ thead td {
   cursor: ew-resize;
   user-select: none;
 }
+.crowd-legend {
+  margin-top: 0.6rem;
+}
+.track-plot {
+  position: relative;
+}
+.track-plot svg:last-child {
+  position: relative;
+}
+.crowd {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+.crowd path {
+  fill: none;
+  stroke: var(--profit);
+  stroke-width: 1.25;
+  opacity: 0.42;
+}
+.crowd .crowd-down {
+  stroke: var(--loss);
+  opacity: 0.6;
+}
 .track-title {
   color: var(--soft);
   font-size: 0.9375rem;
@@ -1354,6 +1416,21 @@ thead td {
   }
   .issues li {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Charts draw themselves once, from left to right. */
+@media (prefers-reduced-motion: no-preference) {
+  .chart-frame svg,
+  .crowd {
+    animation: draw 0.8s cubic-bezier(0.3, 0, 0.2, 1);
+  }
+  @keyframes draw {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
   }
 }
 @media (forced-colors: active) {

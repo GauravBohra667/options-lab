@@ -197,6 +197,14 @@ export interface QuoteCheck {
   quotedForward: number | null
 }
 
+/** A path thinned out to a few points, for drawing many at once. */
+export interface CrowdPath {
+  /** Position of each point along the path, from 0 to 1. */
+  at: number[]
+  spots: number[]
+  profits: number[]
+}
+
 export interface Requests {
   monteCarlo: {
     /** Results are reported after each of these path counts. */
@@ -204,7 +212,11 @@ export interface Requests {
     result: { exact: number; steps: Record<Method, Estimate>[] }
   }
   chain: { params: { market: EngineMarket; quotes: EngineQuote[] }; result: QuoteCheck[] }
-  hedgePath: { params: { hedge: EngineHedge; path: number }; result: HedgePath }
+  hedgePath: {
+    /** `crowd` asks for the first so many paths too, as a backdrop. */
+    params: { hedge: EngineHedge; path: number; crowd: number }
+    result: { path: HedgePath; crowd: CrowdPath[] }
+  }
   hedgeBatch: { params: { hedge: EngineHedge; first: number; count: number }; result: HedgeBatch }
   position: {
     params: {

@@ -18,7 +18,7 @@ const shots = [
 for (const [name, width, height, screen] of shots) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2, reducedMotion: 'reduce' })
   await page.goto(url + screen)
-  await page.waitForSelector('.line-accent')
+  await page.waitForSelector('.line')
   if (screen === '#hedge') await page.getByText('The same trade, 5,000 times').waitFor()
   await page.evaluate(() => document.fonts.ready)
   await page.screenshot({ path: `${folder}${name}.png` })

@@ -4,7 +4,7 @@
 
 Can you profit from an option without guessing which way the share will go? Watch one being hedged day by day, see where the profit or loss came from, then run the same trade 5,000 times. Free, private and usable offline.
 
-![The hedging simulator in Options Lab: a share price, the shares held against it, and the running profit](docs/screenshots/hedge-desktop.png)
+![The hedging simulator in Options Lab: 60 possible share prices and the profit or loss each one led to](docs/screenshots/hedge-desktop.png)
 
 > **For education, not financial advice.** Results come from simplified models, not live market data.
 
@@ -13,7 +13,7 @@ Can you profit from an option without guessing which way the share will go? Watc
 **Hedging simulator**
 - Buys or sells an option at one volatility while the share really moves at another
 - Hedges with shares as often as you choose, from four times a day to never, with a trading cost
-- Animates one path: the share price, the hedge and the running profit or loss
+- Animates one path in front of 60 others, green where they made money and red where they lost, so you can see at a glance what hedging changes
 - Splits the result into delta, gamma, theta, interest, dividends, trading costs and a remainder, then explains it in plain English
 - Runs 5,000 paths in about a quarter of a second (45 days, on a desktop PC) and lets you replay the best, typical or worst
 

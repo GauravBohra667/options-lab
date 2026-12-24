@@ -26,7 +26,7 @@ interface Props {
   start: number
 }
 
-const HEIGHT = 300
+const HEIGHT = 330
 const PAD = { top: 26, right: 14, bottom: 34, left: 58 }
 
 /** A line chart with a pointer and keyboard readout, plus a table view. */
@@ -179,6 +179,16 @@ export function LineChart({ label, xName, x, series, markers, formatX, formatY, 
                 </g>
               )
             })}
+          {!shade &&
+            series
+              .filter((s) => s.tone === 'accent')
+              .map((s) => (
+                <path
+                  key={s.name}
+                  className="area"
+                  d={`${path(s.values)}L${toX(xMax).toFixed(1)},${toY(0).toFixed(1)}L${toX(xMin).toFixed(1)},${toY(0).toFixed(1)}Z`}
+                />
+              ))}
           {series.map((s) => (
             <path key={s.name} className={`line line-${s.tone}`} d={path(s.values)} />
           ))}

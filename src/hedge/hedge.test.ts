@@ -23,6 +23,20 @@ describe('the simulation', () => {
     for (const path of [0, 7, 39]) expect(last(engine.hedgePath(hedge, path).profits)).toBe(whole.profits[path])
   })
 
+  it('draws the crowd from the same paths, first to last day', () => {
+    for (const days of [1, 45, 365]) {
+      const hedge = toEngine({ ...EXAMPLE, days })
+      const crowd = engine.hedgeCrowd(hedge, 5)
+      const { profits } = engine.hedgeBatch(hedge, 0, 5)
+      expect(crowd.map((path) => last(path.profits))).toEqual(profits)
+      const { spots } = engine.hedgePath(hedge, 2)
+      expect(crowd[2]!.at[0]).toBe(0)
+      expect(last(crowd[2]!.at)).toBe(1)
+      expect(crowd[2]!.at.map((at) => spots[Math.round(at * hedge.steps)])).toEqual(crowd[2]!.spots)
+      expect(crowd[2]!.at.length).toBeLessThanOrEqual(121)
+    }
+  })
+
   it('gives parts that add up to the profit', () => {
     for (const { setup } of STORIES) {
       const hedge = toEngine({ ...EXAMPLE, ...setup })

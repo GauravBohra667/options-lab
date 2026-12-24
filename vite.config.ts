@@ -58,8 +58,8 @@ export default defineConfig({
         start_url: '.',
         scope: '.',
         display: 'standalone',
-        background_color: '#15171a',
-        theme_color: '#1b1e22',
+        background_color: '#121417',
+        theme_color: '#1a1d22',
         categories: ['education', 'finance'],
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },

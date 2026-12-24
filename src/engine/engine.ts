@@ -5,6 +5,7 @@
 import {
   type American,
   type Contract,
+  type CrowdPath,
   ERROR_MESSAGES,
   EngineError,
   type EngineHedge,
@@ -182,6 +183,17 @@ export class Engine {
       profits: column(2),
       parts: unpackParts(output.slice(-PART_COUNT)),
     }
+  }
+
+  /** The first `count` paths, each thinned to at most 120 points. */
+  hedgeCrowd(hedge: EngineHedge, count: number): CrowdPath[] {
+    const points = Math.min(120, hedge.steps)
+    const steps = Array.from({ length: points + 1 }, (_, i) => Math.round((i * hedge.steps) / points))
+    const at = steps.map((step) => step / hedge.steps)
+    return Array.from({ length: count }, (_, path) => {
+      const { spots, profits } = this.hedgePath(hedge, path)
+      return { at, spots: steps.map((step) => spots[step]!), profits: steps.map((step) => profits[step]!) }
+    })
   }
 
   /** Paths are numbered, so any one of them can be replayed with `hedgePath`. */

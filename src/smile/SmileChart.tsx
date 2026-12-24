@@ -4,7 +4,7 @@ import { percent } from '../lib/format'
 import { niceTicks } from '../lib/ticks'
 import type { Point } from './shape'
 
-const HEIGHT = 300
+const HEIGHT = 330
 const PAD = { top: 26, right: 16, bottom: 34, left: 52 }
 
 interface Props {

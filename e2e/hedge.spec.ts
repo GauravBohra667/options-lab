@@ -42,6 +42,18 @@ test('stays still for people who ask for less motion', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Play again' })).toBeVisible()
 })
 
+test('shows what hedging does to 60 futures at once', async ({ page }) => {
+  await ready(page)
+  const crowd = page.getByTestId('crowd')
+  const winners = async () => Number((await crowd.innerText()).match(/(\d+) of 60 futures made money/)![1])
+  await expect(page.locator('.crowd path')).toHaveCount(120)
+  await expect.poll(winners).toBeGreaterThan(55)
+  await page.getByRole('button', { name: 'No hedge' }).click()
+  await expect.poll(winners).toBeLessThan(40)
+  // The legend counts the lines on both charts.
+  expect(await page.locator('.crowd .crowd-up').count()).toBe(2 * (await winners()))
+})
+
 test('every total agrees with the breakdown', async ({ page }) => {
   await ready(page)
   for (const story of ['Sold high', 'Eaten by costs', 'No hedge', 'Bought cheap']) {
