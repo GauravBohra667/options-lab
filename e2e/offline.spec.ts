@@ -57,7 +57,7 @@ test.describe('publishing an update', () => {
       const path = decodeURIComponent(new URL(request.url!, 'http://x').pathname).replace(/^\/options-lab\//, '')
       try {
         const file = join(folder, normalize(path || 'index.html'))
-        // The same caching GitHub Pages uses.
+        // Ten minutes of caching, as some hosts use, so updates must not depend on it.
         response.setHeader('Cache-Control', 'max-age=600')
         response.setHeader('Content-Type', types[extname(file)] ?? 'application/octet-stream')
         response.end(readFileSync(file))

@@ -82,7 +82,7 @@ The exact price is $3.2109.
 - Monte Carlo's 95% ranges contain the exact price 93% to 97% of the time
 - Browser tests cover desktop and phone sizes, accessibility, offline use and updates
 
-Every push runs all of these, and the app is published only if they pass. **[Every check and its tolerance](docs/testing.md)** is listed, along with the speed results: Rust wins one task, TypeScript wins another, and the third is a tie.
+Every push runs all of these. **[Every check and its tolerance](docs/testing.md)** is listed, along with the speed results: Rust wins one task, TypeScript wins another, and the third is a tie.
 
 ## Limitations
 

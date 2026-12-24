@@ -1,4 +1,4 @@
-name: Test and publish
+name: Test
 
 on:
   push:
@@ -9,12 +9,8 @@ on:
 permissions:
   contents: read
 
-# Never let two publishes overlap.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-
-env:
-  SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
 
 jobs:
   engine:
@@ -68,53 +64,3 @@ jobs:
           name: site
           path: dist
       - run: npx playwright test --project ${{ matrix.size }}
-
-  # Publishes exactly the files that were tested, and only if everything passed.
-  publish:
-    needs: [engine, build, browser]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: site
-          path: dist
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: dist
-      - id: deploy
-        uses: actions/deploy-pages@v5
-
-  live:
-    name: Check the live site (${{ matrix.size }})
-    needs: publish
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        size: [desktop, mobile]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - name: Wait for this version to be served
-        run: |
-          for attempt in $(seq 30); do
-            curl -fsS "$SITE_URL?check=$attempt" | grep -q "$GITHUB_SHA" && exit 0
-            sleep 10
-          done
-          echo "::error::The live site is not serving $GITHUB_SHA"
-          exit 1
-      - run: npx playwright test --project ${{ matrix.size }}
-        env:
-          LIVE_URL: ${{ env.SITE_URL }}

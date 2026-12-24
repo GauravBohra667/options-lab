@@ -34,7 +34,7 @@
 | Share links | Round-trip exactly. Damaged or out-of-range links are refused |
 | Browser tests at desktop and phone sizes | Pricing, edge cases, keyboard use, accessibility, offline use and updating to a new version |
 
-Every push runs all of these. The app is published only if they pass, and the browser tests then run again on the live site.
+Every push runs all of these. The browser tests can also be run against the live site, by setting `LIVE_URL` to its address.
 
 ## Rust against TypeScript
 
