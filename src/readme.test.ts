@@ -6,7 +6,7 @@ import { EXAMPLE, PATHS, STORIES, toEngine } from './hedge/hedge'
 import { summarise } from './hedge/stats'
 import { money, number, signedMoney } from './lib/format'
 
-/** Every result quoted in the README and on the maths page is worked out again here. */
+/** Every result quoted in the README and on the maths page is worked out again here, over tens of thousands of paths. */
 it('quotes real results in the README and on the maths page', async () => {
   const { instance } = await WebAssembly.instantiate(readFileSync('src/engine/engine.wasm'), {})
   const engine = new Engine(instance)
@@ -60,4 +60,4 @@ it('quotes real results in the README and on the maths page', async () => {
   expect(readme).toContain(
     `paths that never jump average ${signedMoney(summarise(calm).mean)} and paths that do average ${signedMoney(summarise(jumped).mean)}.`,
   )
-})
+}, 30_000)

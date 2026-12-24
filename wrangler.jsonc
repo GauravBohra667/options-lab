@@ -1,0 +1,8 @@
+{
+  // Publishes the built app to Cloudflare as plain files. No server code runs.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "options-lab",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": { "directory": "./dist" }
+}

@@ -2,9 +2,9 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-// GitHub Pages serves the app from /<repository>/. The workflow sets both.
-const base = process.env.BASE_PATH ?? '/options-lab/'
-const siteUrl = process.env.SITE_URL ?? `http://localhost:4173${base}`
+// The full address the app will be published at, ending in a slash. Its path is where the files are served from.
+const siteUrl = process.env.SITE_URL ?? 'http://localhost:4173/options-lab/'
+const base = new URL(siteUrl).pathname
 
 const contentPolicy = [
   "default-src 'self'",

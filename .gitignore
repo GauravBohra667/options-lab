@@ -9,3 +9,4 @@ playwright-report/
 test-results/
 # Built from engine/ by `npm run engine`
 src/engine/engine.wasm
+.wrangler/
