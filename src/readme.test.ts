@@ -35,6 +35,9 @@ it('quotes real results in the README and on the maths page', async () => {
   expect(maths).toContain(
     `gives an average of ${money(theory)} before costs. The 5,000 simulated paths average ${money(mean)} after ${money(costs)} of trading costs, so about ${money(mean + costs)} before them, with a standard error of ${money(standardError)}.`,
   )
+  expect(readme).toContain(
+    `that gives ${money(theory)}. The 5,000 simulated paths average ${money(mean + costs)} before trading costs, with a standard error of ${money(standardError)}.`,
+  )
   expect(Math.abs(mean + costs - theory)).toBeLessThan(2 * standardError)
 
   const story = (name: string) => toEngine({ ...EXAMPLE, ...STORIES.find((s) => s.name === name)!.setup })
@@ -53,5 +56,8 @@ it('quotes real results in the README and on the maths page', async () => {
   const count = (list: number[]) => list.length.toLocaleString('en-US')
   expect(maths).toContain(
     `the ${count(calm)} paths that never jumped average ${signedMoney(summarise(calm).mean)}, and the ${count(jumped)} that did average ${signedMoney(summarise(jumped).mean)}.`,
+  )
+  expect(readme).toContain(
+    `paths that never jump average ${signedMoney(summarise(calm).mean)} and paths that do average ${signedMoney(summarise(jumped).mean)}.`,
   )
 })
