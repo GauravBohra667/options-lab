@@ -54,6 +54,12 @@ impl Random {
         ((self.next() >> 11) + 1) as f64 / (1_u64 << 53) as f64
     }
 
+    /// The wait until the next of a series of random events, where one unit is
+    /// the average wait.
+    pub fn wait(&mut self) -> f64 {
+        -log(self.uniform())
+    }
+
     /// A standard normal draw, by the Box-Muller method.
     pub fn normal(&mut self) -> f64 {
         if let Some(spare) = self.spare.take() {

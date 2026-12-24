@@ -8,10 +8,11 @@ interface Result {
   /** The volatility the path showed, as a decimal. */
   realised: number
   trades: number
+  jumps: number
 }
 
 /** Why one path made or lost money, in plain English, from its actual numbers. */
-export function explain(inputs: Inputs, { profit, parts, realised, trades }: Result) {
+export function explain(inputs: Inputs, { profit, parts, realised, trades, jumps }: Result) {
   const bought = inputs.side === 'buy'
   const direction = parts.optionDelta + parts.hedgeDelta
   const time = parts.theta + parts.interest + parts.dividends
@@ -19,7 +20,7 @@ export function explain(inputs: Inputs, { profit, parts, realised, trades }: Res
   const level = Math.abs(profit) < 0.005
 
   // The main reason is whichever part pushed hardest the way things ended up.
-  const pushes = { swings, direction, costs: parts.costs, remainder: parts.remainder }
+  const pushes = { swings, direction, jump: parts.jump, costs: parts.costs, remainder: parts.remainder }
   const sign = profit < 0 ? -1 : 1
   const cause = (Object.keys(pushes) as (keyof typeof pushes)[]).reduce((a, b) =>
     pushes[b] * sign > pushes[a] * sign ? b : a,
@@ -31,6 +32,7 @@ export function explain(inputs: Inputs, { profit, parts, realised, trades }: Res
       inputs.frequency === 'never'
         ? `the share went ${profit > 0 ? 'your way' : 'against you'} and there was no hedge to cancel it`
         : `the share happened to move ${profit > 0 ? 'your way' : 'against you'} between hedges`,
+    jump: `the share jumped ${times(jumps)}, faster than any hedge could follow`,
     costs: 'trading costs were bigger than everything else put together',
     remainder: 'of moves too large for the Greeks to describe',
   }
@@ -43,19 +45,25 @@ export function explain(inputs: Inputs, { profit, parts, realised, trades }: Res
   const verb = bought ? 'paid for' : 'were paid for'
   const gap = shown - inputs.implied
   const size = Math.abs(gap) < 1 ? 'about the same' : gap > 0 ? 'more' : 'less'
-  let volatility = `You ${verb} ${percent(inputs.implied, 0)} volatility and the share showed ${percent(shown, 0)} on this path, ${size}${size === 'about the same' ? '' : ' than the price allowed for'}.`
+  let volatility = `You ${verb} ${percent(inputs.implied, 0)} volatility and the share showed ${percent(shown, 0)} on this path${jumps ? ', jumps included' : ''}, ${size}${size === 'about the same' ? '' : ' than the price allowed for'}.`
   const helped = bought ? gap > 0 : gap < 0
-  if (size !== 'about the same' && Math.abs(swings) >= 0.005 && helped !== swings > 0) {
+  const moves = swings + parts.jump
+  if (size !== 'about the same' && Math.abs(moves) >= 0.005 && helped !== moves > 0) {
     volatility += ' That did not carry through, because what counts is moving while the share is near the strike.'
   }
   details.push(volatility)
+  if (jumps > 0) {
+    details.push(
+      `The share jumped ${times(jumps)}. ${jumps === 1 ? 'That' : 'Together those'} came to ${signedMoney(parts.jump)}, because ${inputs.frequency === 'never' ? 'there was no hedge' : 'the hedge was set for the price before the jump'}.`,
+    )
+  }
   details.push(
     `Swings in the share (gamma) came to ${signedMoney(parts.gamma)}, while time, interest${inputs.dividend ? ' and dividends' : ''} came to ${signedMoney(time)}. Together: ${signedMoney(swings)}.`,
   )
   if (inputs.frequency === 'never') {
     details.push(`The share’s direction came to ${signedMoney(direction)}, because nothing was hedged.`)
   } else if (Math.abs(direction) < 0.005) {
-    details.push('Hedging at every step cancelled the share’s direction completely.')
+    details.push(`Hedging at every step cancelled the share’s direction completely${jumps ? ', outside the jumps' : ''}.`)
   } else {
     details.push(`Direction the hedge missed between trades came to ${signedMoney(direction)}. That part is luck, and averages out over many paths.`)
   }
@@ -64,6 +72,8 @@ export function explain(inputs: Inputs, { profit, parts, realised, trades }: Res
   }
   return { headline, details }
 }
+
+const times = (count: number) => (count === 1 ? 'once' : count === 2 ? 'twice' : `${count} times`)
 
 function swingsReason(bought: boolean, good: boolean, time: number): string {
   // Usually time costs a buyer and pays a seller. Interest can reverse that.

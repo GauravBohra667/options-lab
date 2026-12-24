@@ -1,5 +1,5 @@
 use options_engine::bsm::{Contract, Kind, greeks, price};
-use options_engine::{EngineError, Hedge};
+use options_engine::{EngineError, Hedge, Jumps, price_with_jumps};
 
 fn option(kind: Kind) -> Contract {
     Contract {
@@ -18,6 +18,7 @@ fn hedge(kind: Kind) -> Hedge {
         option: option(kind),
         quantity: 100.0,
         realised: 0.2,
+        jumps: Jumps::default(),
         drift: 0.04,
         steps: 90,
         hedge_every: 1,
@@ -57,6 +58,7 @@ fn matches_hulls_hedging_example() {
         },
         quantity: -100_000.0,
         realised: 0.2,
+        jumps: Jumps::default(),
         drift: 0.05,
         steps: 20,
         hedge_every: 1,
@@ -236,7 +238,7 @@ fn paths_repeat_and_show_the_chosen_volatility() {
         steps: 1_000,
         ..hedge(Kind::Call)
     };
-    let first: Vec<f64> = hedge.prices(42, 7).collect();
+    let first: Vec<_> = hedge.prices(42, 7).collect();
     assert_eq!(first, hedge.prices(42, 7).collect::<Vec<_>>());
     assert_ne!(first, hedge.prices(42, 8).collect::<Vec<_>>());
     assert_ne!(first, hedge.prices(43, 7).collect::<Vec<_>>());
@@ -321,5 +323,182 @@ fn rejects_bad_inputs() {
     ];
     for (hedge, expected) in bad {
         assert_eq!(hedge.validate(), Err(expected));
+    }
+}
+
+/// Four falls a year, of 12% on average.
+const CRASHES: Jumps = Jumps {
+    rate: 4.0,
+    mean: -0.12,
+    spread: 0.05,
+};
+
+/// The same rule as without jumps, now against Merton's formula. It also shows
+/// that the paths and the formula describe the same model.
+#[test]
+fn average_profit_with_jumps_matches_merton() {
+    for (kind, jumps, hedge_every, quantity) in [
+        (Kind::Call, CRASHES, 1, -100.0),
+        (Kind::Put, CRASHES, 0, 100.0),
+        (
+            Kind::Put,
+            Jumps {
+                rate: 20.0,
+                mean: 0.03,
+                spread: 0.1,
+            },
+            4,
+            100.0,
+        ),
+    ] {
+        let hedge = Hedge {
+            jumps,
+            hedge_every,
+            quantity,
+            option: Contract {
+                dividend: 0.03,
+                ..option(kind)
+            },
+            ..hedge(kind)
+        };
+        let fair = price_with_jumps(&hedge.option, &jumps).unwrap();
+        let edge = quantity * (fair - price(&hedge.option).unwrap());
+        let expected = edge * (hedge.option.rate * hedge.option.time).exp();
+        let paths = 40_000;
+        let (mean, deviation) = spread(&hedge, paths);
+        let error = deviation / (paths as f64).sqrt();
+        assert!(
+            (mean - expected).abs() < 3.5 * error,
+            "{mean} vs {expected}, standard error {error}"
+        );
+    }
+}
+
+#[test]
+fn jumps_arrive_at_the_chosen_pace_and_size() {
+    let hedge = Hedge {
+        jumps: CRASHES,
+        ..hedge(Kind::Call)
+    };
+    let calm = Hedge {
+        jumps: Jumps::default(),
+        ..hedge
+    };
+    // Taking the jumps away leaves the smooth moves, up to the steady drag.
+    let drag = (-CRASHES.drag() * 0.25 / 90.0).exp();
+    let (mut counts, mut sizes) = (Vec::new(), Vec::new());
+    for path in 0..20_000 {
+        let (mut a, mut b) = (100.0, 100.0);
+        let mut total = 0;
+        for (with, without) in hedge.prices(8, path).zip(calm.prices(8, path)) {
+            let factor = (with.spot / a) / (without.spot / b * drag);
+            if with.jumps == 0 {
+                assert!((factor - 1.0).abs() < 1e-12);
+            } else if with.jumps == 1 {
+                sizes.push(factor);
+            }
+            total += with.jumps;
+            (a, b) = (with.spot, without.spot);
+        }
+        assert_eq!(total, hedge.outcome(8, path).last.jumps);
+        counts.push(f64::from(total));
+    }
+    let stats = |x: &[f64]| {
+        let mean = x.iter().sum::<f64>() / x.len() as f64;
+        let variance = x.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / x.len() as f64;
+        (mean, variance)
+    };
+    // A Poisson count has the same mean and variance: one jump per quarter.
+    let (mean, variance) = stats(&counts);
+    assert!((mean - 1.0).abs() < 0.03, "{mean}");
+    assert!((variance - 1.0).abs() < 0.05, "{variance}");
+    let none = counts.iter().filter(|c| **c == 0.0).count() as f64 / 20_000.0;
+    assert!((none - (-1.0_f64).exp()).abs() < 0.015, "{none}");
+    let (mean, variance) = stats(&sizes);
+    assert!((mean - 0.88).abs() < 0.002, "{mean}");
+    assert!((variance.sqrt() / 0.88 - 0.05).abs() < 0.002, "{variance}");
+}
+
+/// The point of the feature: hedging more often removes nearly all risk when
+/// the share moves smoothly, and hardly any of the risk that comes from jumps.
+#[test]
+fn hedging_more_often_does_not_help_with_jumps() {
+    let risk = |jumps: Jumps, steps: usize| {
+        let hedge = Hedge {
+            jumps,
+            steps,
+            quantity: -100.0,
+            ..hedge(Kind::Call)
+        };
+        spread(&hedge, 10_000).1
+    };
+    let smooth = risk(Jumps::default(), 400) / risk(Jumps::default(), 25);
+    let jumpy = risk(CRASHES, 400) / risk(CRASHES, 25);
+    assert!(smooth < 0.3, "{smooth}");
+    assert!(jumpy > 0.9, "{jumpy}");
+}
+
+#[test]
+fn jump_steps_have_their_own_part() {
+    let hedge = Hedge {
+        jumps: CRASHES,
+        cost: 0.001,
+        quantity: -100.0,
+        hedge_every: 4,
+        ..hedge(Kind::Put)
+    };
+    let mut jumped = 0;
+    for path in 0..300 {
+        let mut before = Default::default();
+        let last = hedge
+            .run(hedge.prices(6, path), |m| {
+                let sum = m.option_delta
+                    + m.hedge_delta
+                    + m.gamma
+                    + m.theta
+                    + m.jump
+                    + m.interest
+                    + m.dividends
+                    + m.costs
+                    + m.remainder;
+                assert!((sum - m.profit).abs() < 1e-8);
+                let (jump, jumps): (f64, u32) = before;
+                if m.jumps == jumps {
+                    assert_eq!(m.jump, jump);
+                }
+                before = (m.jump, m.jumps);
+            })
+            .last;
+        assert_eq!(last.jumps == 0, last.jump == 0.0);
+        jumped += usize::from(last.jumps > 0);
+    }
+    assert!(jumped > 150);
+}
+
+#[test]
+fn rejects_bad_jumps() {
+    for jumps in [
+        Jumps {
+            rate: -1.0,
+            ..CRASHES
+        },
+        Jumps {
+            rate: 101.0,
+            ..CRASHES
+        },
+        Jumps {
+            mean: -1.0,
+            ..CRASHES
+        },
+        Jumps {
+            spread: -0.1,
+            ..CRASHES
+        },
+    ] {
+        let hedge = Hedge {
+            jumps,
+            ..hedge(Kind::Call)
+        };
+        assert_eq!(hedge.validate().unwrap_err(), EngineError::BadJumps);
     }
 }

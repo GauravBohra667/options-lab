@@ -1,3 +1,4 @@
+import { timeTask } from '../speed/tasks'
 import { Engine } from './engine'
 import wasmUrl from './engine.wasm?url'
 import { EngineError, type RequestMessage, type Requests, type ResponseMessage } from './protocol'
@@ -56,6 +57,8 @@ function answer(engine: Engine, message: RequestMessage) {
         path: engine.hedgePath(message.params.hedge, message.params.path),
         crowd: engine.hedgeCrowd(message.params.hedge, message.params.crowd),
       }
+    case 'speed':
+      return timeTask(engine, message.params.task, message.params.language, message.params.runs)
     case 'hedgeBatch':
       return engine.hedgeBatch(message.params.hedge, message.params.first, message.params.count)
   }

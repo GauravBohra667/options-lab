@@ -33,7 +33,11 @@ export function TimeCharts({ path, crowd, strike, step, onSeek }: Props) {
     onSeek((event.clientX - box.left - PAD.left) / inner)
   }
 
-  const common = { width, x, step }
+  const jumps = useMemo(
+    () => path.jumps.flatMap((count, i) => (count > (path.jumps[i - 1] ?? 0) ? [i / steps] : [])),
+    [path, steps],
+  )
+  const common = { width, x, step, jumps }
   return (
     // The slider above the charts does the same job for keyboards.
     <div ref={frame} className="time-charts" onPointerDown={onPointer} onPointerMove={onPointer}>
@@ -64,6 +68,8 @@ interface TrackProps {
   values: number[]
   step: number
   x: number
+  /** Where the share jumped, as fractions of the path. */
+  jumps: number[]
   format(value: number): string
   /** A dashed reference line. */
   line?: number
@@ -75,7 +81,7 @@ interface TrackProps {
   of?: 'spots' | 'profits'
 }
 
-function Track({ title, width, height, values, step, x, format, line, stepped = false, zero = false, crowd = NOBODY, of = 'spots' }: TrackProps) {
+function Track({ title, width, height, values, step, x, jumps, format, line, stepped = false, zero = false, crowd = NOBODY, of = 'spots' }: TrackProps) {
   const clip = useId()
   const now = values[Math.round(step)]!
   const { min, max } = useMemo(() => {
@@ -108,6 +114,9 @@ function Track({ title, width, height, values, step, x, format, line, stepped = 
           <rect x={0} y={0} width={Math.max(0, x)} height={height} />
         </clipPath>
         <g clipPath={`url(#${clip}-seen)`}>
+          {jumps.map((at) => (
+            <line key={at} className="jump" x1={PAD.left + at * (width - PAD.left - PAD.right)} x2={PAD.left + at * (width - PAD.left - PAD.right)} y1={0} y2={height} />
+          ))}
           <Drawing {...{ values, width, height, min, max, stepped, tone: crowd.length > 0 ? 'ink' : 'quiet' }} />
         </g>
         <line className="cross" x1={x} x2={x} y1={0} y2={height} />

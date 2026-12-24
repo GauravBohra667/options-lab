@@ -6,6 +6,7 @@ import { UpdateBanner } from './app/UpdateBanner'
 import { Simulator } from './hedge/Simulator'
 import { Pricer } from './pricer/Pricer'
 import { Smile } from './smile/Smile'
+import { Speed } from './speed/Speed'
 import { Strategy } from './strategy/Strategy'
 
 const SCREENS: Record<ScreenName, { link: string; title: string; heading: string; intro: string }> = {
@@ -33,6 +34,12 @@ const SCREENS: Record<ScreenName, { link: string; title: string; heading: string
     title: 'Options Lab: plot a volatility smile',
     heading: 'Volatility smile',
     intro: 'See the volatility behind each price in an option chain, and which prices cannot be right.',
+  },
+  speed: {
+    link: 'Speed test',
+    title: 'Options Lab: Rust against TypeScript, timed',
+    heading: 'Speed test',
+    intro: 'This app’s sums are done in Rust. Here the same work is timed against TypeScript, on your device, as you watch.',
   },
 }
 
@@ -80,11 +87,17 @@ export function App() {
         {route.screen === 'strategy' && <Strategy key={route.query} query={route.query} />}
         {route.screen === 'price' && <Pricer />}
         {route.screen === 'smile' && <Smile />}
+        {route.screen === 'speed' && <Speed />}
       </main>
       <footer>
         <p>
           <strong>For education, not financial advice.</strong> Results come from simplified models with made-up example
           inputs, not live market data. Everything is worked out in your browser and nothing you enter is sent anywhere.
+        </p>
+        <p>
+          <a href="#speed" aria-current={route.screen === 'speed' ? 'page' : undefined}>
+            {SCREENS.speed.link}
+          </a>
         </p>
       </footer>
       <UpdateBanner />

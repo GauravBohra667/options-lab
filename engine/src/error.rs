@@ -39,4 +39,6 @@ pub enum EngineError {
     BadPaths = 17,
     /// A chain needs between 1 and `MAX_QUOTES` quotes.
     BadQuotes = 18,
+    /// Jumps too frequent, or an average or spread outside the limits.
+    BadJumps = 19,
 }

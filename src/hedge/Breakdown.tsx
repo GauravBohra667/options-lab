@@ -9,6 +9,7 @@ interface Props {
   average: ProfitParts | null
   averageOf: number
   hasDividend: boolean
+  hasJumps: boolean
 }
 
 type Row = { term: TermKey; name: string; note: string; of(parts: ProfitParts): number }
@@ -16,6 +17,7 @@ type Row = { term: TermKey; name: string; note: string; of(parts: ProfitParts): 
 const ROWS: Row[] = [
   { term: 'deltaProfit', name: 'Delta', note: 'direction the hedge missed', of: (p) => p.optionDelta + p.hedgeDelta },
   { term: 'gammaProfit', name: 'Gamma', note: 'the share’s swings', of: (p) => p.gamma },
+  { term: 'jumpProfit', name: 'Jumps', note: 'sudden leaps', of: (p) => p.jump },
   { term: 'thetaProfit', name: 'Theta', note: 'time passing', of: (p) => p.theta },
   { term: 'interestProfit', name: 'Interest', note: 'on cash', of: (p) => p.interest },
   { term: 'dividendProfit', name: 'Dividends', note: 'on the hedge', of: (p) => p.dividends },
@@ -25,8 +27,8 @@ const ROWS: Row[] = [
 
 const total = (parts: ProfitParts) => ROWS.reduce((sum, row) => sum + row.of(parts), 0)
 
-export function Breakdown({ path, average, averageOf, hasDividend }: Props) {
-  const rows = ROWS.filter((row) => hasDividend || row.term !== 'dividendProfit')
+export function Breakdown({ path, average, averageOf, hasDividend, hasJumps }: Props) {
+  const rows = ROWS.filter((row) => (hasDividend || row.term !== 'dividendProfit') && (hasJumps || row.term !== 'jumpProfit'))
   const largest = Math.max(...rows.map((row) => Math.abs(row.of(path))), 0.01)
   return (
     <table className="breakdown">

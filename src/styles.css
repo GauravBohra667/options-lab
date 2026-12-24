@@ -829,6 +829,13 @@ summary {
 .key-down {
   border-top-color: var(--loss);
 }
+.key-jump {
+  width: 0;
+  height: 14px;
+  border-top: 0;
+  border-left: 2px dotted var(--soft);
+  margin-inline: 7px 0.75rem;
+}
 .key-dashed {
   border-top: 2px dashed var(--soft);
 }
@@ -868,6 +875,11 @@ summary {
   fill: var(--soft);
   font: 400 14px var(--sans);
   font-variant-numeric: tabular-nums;
+}
+.jump {
+  stroke: var(--soft);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 3;
 }
 .marker {
   stroke: var(--soft);
@@ -981,7 +993,71 @@ summary {
   font-weight: 600;
 }
 
+/* Speed test */
+.race {
+  max-width: 62rem;
+  padding-top: 1.25rem;
+}
+.race dl {
+  display: grid;
+  gap: 0.4rem;
+  margin-block: 0.6rem 0.4rem;
+}
+.race dl > div {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  align-items: center;
+}
+.race dt {
+  color: var(--soft);
+}
+.race dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.5rem 10.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+}
+.race b {
+  font-weight: 600;
+  text-align: right;
+}
+.race dd .note {
+  margin: 0;
+}
+.race h3 .note {
+  font-weight: 400;
+}
+.race-track > span {
+  display: block;
+  height: 14px;
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.race-rust {
+  background: var(--accent);
+}
+.race-typescript {
+  background: var(--soft);
+}
+footer a {
+  color: var(--accent-ink);
+}
+@media (max-width: 599px) {
+  .race dd {
+    grid-template-columns: minmax(0, 1fr) 4.5rem;
+  }
+  .race dd .note {
+    grid-column: 1 / -1;
+    margin-top: -0.4rem;
+  }
+}
+
 /* Tables */
+.table-title {
+  text-align: left;
+  font-weight: 600;
+  padding-block: 0.5rem 0.15rem;
+}
 .table-view summary {
   color: var(--soft);
   font-size: 1rem;
@@ -1023,6 +1099,10 @@ thead td {
 .methods thead th {
   position: static;
   vertical-align: bottom;
+}
+.breakdown td,
+.methods td {
+  white-space: nowrap;
 }
 .breakdown tfoot > tr > * {
   font-weight: 600;
@@ -1164,6 +1244,16 @@ thead td {
 .remove:hover {
   color: var(--ink);
   border-color: var(--control-line);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+.save-failed {
+  color: var(--bad);
 }
 .share {
   position: relative;

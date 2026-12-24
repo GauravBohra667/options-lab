@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { Engine } from './engine/engine'
 import { METHODS } from './engine/protocol'
-import { EXAMPLE, PATHS, toEngine } from './hedge/hedge'
+import { EXAMPLE, PATHS, STORIES, toEngine } from './hedge/hedge'
 import { summarise } from './hedge/stats'
-import { money, number } from './lib/format'
+import { money, number, signedMoney } from './lib/format'
 
 /** Every result quoted in the README's maths is worked out again here. */
 it('quotes real results in the README', async () => {
@@ -34,4 +34,22 @@ it('quotes real results in the README', async () => {
     `gives an average of ${money(theory)} before costs. The 5,000 simulated paths average ${money(mean)} after ${money(costs)} of trading costs, so about ${money(mean + costs)} before them, with a standard error of ${money(standardError)}.`,
   )
   expect(Math.abs(mean + costs - theory)).toBeLessThan(2 * standardError)
+
+  const story = (name: string) => toEngine({ ...EXAMPLE, ...STORIES.find((s) => s.name === name)!.setup })
+  const [smooth, jumpy] = [story('Sold high'), story('Sudden jumps')]
+  const table = [['Once a week', 28], ['Once a day', 4], ['4 times a day', 1]] as const
+  const risks = table.map(([name, hedgeEvery]) => {
+    const risk = (h: typeof smooth) => money(summarise(engine.hedgeBatch({ ...h, hedgeEvery, cost: 0 }, 0, PATHS).profits).deviation)
+    return `| ${name} | ${risk(smooth)} | ${risk(jumpy)} |`
+  })
+  expect(readme).toContain(risks.join('\n'))
+
+  const prices = engine.hedgePath(jumpy, 0)
+  expect(readme).toContain(`(${money(prices.tradedPrice)} paid, ${money(prices.fairPrice)} fair)`)
+  const batch = engine.hedgeBatch(jumpy, 0, PATHS)
+  const [calm, jumped] = [false, true].map((want) => batch.profits.filter((_, i) => batch.jumps[i]! > 0 === want)) as [number[], number[]]
+  const count = (list: number[]) => list.length.toLocaleString('en-US')
+  expect(readme).toContain(
+    `the ${count(calm)} paths that never jumped average ${signedMoney(summarise(calm).mean)}, and the ${count(jumped)} that did average ${signedMoney(summarise(jumped).mean)}.`,
+  )
 })

@@ -10,6 +10,8 @@ import { useEngine } from '../engine/useEngine'
 import { days as inDays, money, shortMoney, signedMoney } from '../lib/format'
 import { niceTicks } from '../lib/ticks'
 import { DAYS_PER_YEAR, toEverydayGreeks } from '../lib/units'
+import { SaveImage } from '../summary/SaveImage'
+import { strategyCard } from '../summary/cards'
 import { Heatmap } from './Heatmap'
 import { LegEditor } from './LegEditor'
 import { type Leg, LIMITS, MAX_LEGS, type Position, toEngine } from './position'
@@ -95,6 +97,7 @@ export function Strategy({ query }: { query: string }) {
     scenario: { spot, time: daysLeft / DAYS_PER_YEAR, volShift: volShift / 100 },
   })
   const summary = result?.summary
+  const settled = valued !== null && JSON.stringify(valued.position) === JSON.stringify(params.position)
 
   function changeLeg(index: number, change: Partial<Leg>) {
     setPosition((old) => ({ ...old, legs: old.legs.map((leg, i) => (i === index ? { ...leg, ...change } : leg)) }))
@@ -194,7 +197,26 @@ export function Strategy({ query }: { query: string }) {
           <section className="panel headline" aria-labelledby="risk-title">
             <div className="title-row">
               <h2 id="risk-title">{preset?.name ?? 'Custom position'}: the risk at expiry</h2>
-              <ShareButton text={text} />
+              <div className="actions">
+                <SaveImage
+                  name="options-lab-strategy.png"
+                  card={
+                    settled && result && summary && valued
+                      ? () =>
+                          strategyCard({
+                            name: preset?.name ?? 'Custom position',
+                            position,
+                            summary,
+                            spots: valued.spots,
+                            atExpiry: result.atExpiry,
+                            inScenario: result.inScenario,
+                            scenarioName: isNow ? 'Today' : 'In a what-if',
+                          })
+                      : null
+                  }
+                />
+                <ShareButton text={text} />
+              </div>
             </div>
             {error && <EngineProblem message={error.message} fatal={error.code === null} />}
             {summary && !error && <Risk summary={summary} />}

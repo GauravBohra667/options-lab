@@ -33,6 +33,8 @@ export function PathPlayer({ path, crowd, strike, frequency, playKey }: Props) {
   const profit = path.profits[index]!
   const totalDays = steps / STEPS_PER_DAY
   const day = Math.floor(index / STEPS_PER_DAY)
+  const jumps = path.jumps[index]!
+  const jumpsAtAll = path.jumps[steps]! > 0
   const winners = crowd.filter((other) => madeMoney(other)).length
   const holding =
     frequency === 'never' ? 'No hedge' : index === steps ? 'Hedge closed' : `${number(Math.abs(shares), 1)} shares ${shares < 0 ? 'sold short' : 'held'}`
@@ -94,6 +96,12 @@ export function PathPlayer({ path, crowd, strike, frequency, playKey }: Props) {
           <span className="key key-down" aria-hidden="true" />
           {crowd.length - winners} lost money
         </li>
+        {jumpsAtAll && (
+          <li data-testid="jumps">
+            <span className="key key-jump" aria-hidden="true" />
+            {jumps} {jumps === 1 ? 'jump' : 'jumps'} on this path{index === steps ? '' : ' so far'}
+          </li>
+        )}
       </ul>
       <TimeCharts path={path} crowd={crowd} strike={strike} step={step} onSeek={seek} />
       <details className="table-view">

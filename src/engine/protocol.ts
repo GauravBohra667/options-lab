@@ -1,4 +1,5 @@
 /** Messages between the page and the engine's Web Worker. */
+import type { Language, Task } from '../speed/tasks'
 
 export type Kind = 'call' | 'put'
 
@@ -94,14 +95,25 @@ export interface PositionSummary {
   greeks: RawGreeks
 }
 
+/** Mirrors `engine/src/merton.rs`. */
+export interface Jumps {
+  /** Average number a year. */
+  rate: number
+  /** Average size as a fraction of the price. Negative is a fall. */
+  mean: number
+  /** Standard deviation of the logarithm of the jump factor. */
+  spread: number
+}
+
 /** One hedged option in the engine's units. Mirrors `engine/src/hedge.rs`. */
 export interface EngineHedge {
   /** `vol` is the implied volatility the option is traded and hedged at. */
   option: Contract
   /** Shares covered. Negative when the option was sold. */
   quantity: number
-  /** How much the share really moves. */
+  /** How much the share really moves, between any jumps. */
   realised: number
+  jumps: Jumps
   drift: number
   steps: number
   /** Steps between hedge trades. 0 never hedges. */
@@ -117,6 +129,8 @@ export interface ProfitParts {
   hedgeDelta: number
   gamma: number
   theta: number
+  /** Everything the share's move did in steps containing a jump. */
+  jump: number
   interest: number
   dividends: number
   costs: number
@@ -127,13 +141,15 @@ export interface HedgePath {
   trades: number
   /** The volatility this path showed. */
   realised: number
-  /** Option price per share at the implied and at the realised volatility. */
+  /** Option price per share at the implied volatility, and as the share really moves. */
   tradedPrice: number
   fairPrice: number
   /** One entry for the start, then one per step. */
   spots: number[]
   shares: number[]
   profits: number[]
+  /** Jumps so far. */
+  jumps: number[]
   /** At expiry. */
   parts: ProfitParts
 }
@@ -141,6 +157,8 @@ export interface HedgePath {
 export interface HedgeBatch {
   /** Final profit of each path. */
   profits: number[]
+  /** How many times each path jumped. */
+  jumps: number[]
   /** Each part summed over the paths. */
   sums: ProfitParts
 }
@@ -234,6 +252,8 @@ export interface Requests {
       heat: number[][]
     }
   }
+  /** Milliseconds taken by so many runs in a row. */
+  speed: { params: { task: Task; language: Language; runs: number }; result: number }
   quote: {
     params: { contract: Contract; american: boolean; steps: number; spots: number[]; curveSteps: number }
     result: { european: European; american: American | null; curve: number[] }
@@ -274,6 +294,7 @@ export const ERROR_MESSAGES: Record<number, string> = {
   16: 'Trading costs must be between 0% and 100%.',
   17: 'The number of paths must be even, and between 6 and 10 million.',
   18: 'Load between 1 and 5,000 quotes.',
+  19: 'Jumps must average between a 95% fall and a 100% rise, and no more than 100 before expiry.',
 }
 
 export class EngineError extends Error {

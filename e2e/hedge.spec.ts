@@ -56,7 +56,7 @@ test('shows what hedging does to 60 futures at once', async ({ page }) => {
 
 test('every total agrees with the breakdown', async ({ page }) => {
   await ready(page)
-  for (const story of ['Sold high', 'Eaten by costs', 'No hedge', 'Bought cheap']) {
+  for (const story of ['Sold high', 'Eaten by costs', 'No hedge', 'Sudden jumps', 'Bought cheap']) {
     await page.getByRole('button', { name: story }).click()
     await expect(page.getByRole('heading', { name: 'The same trade, 5,000 times' })).toBeVisible()
     await expect(async () => {
@@ -64,6 +64,29 @@ test('every total agrees with the breakdown', async ({ page }) => {
       expect(await amount(page, 'average-total')).toBe(await amount(page, 'average'))
     }).toPass()
   }
+})
+
+test('sudden jumps sort the winners from the losers', async ({ page }) => {
+  await ready(page)
+  await expect(page.getByTestId('jumps')).toHaveCount(0)
+  await expect(page.getByRole('textbox', { name: 'Average jump' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Sudden jumps' }).click()
+  await expect(page.getByTestId('jumps')).toContainText(/\d+ jumps? on this path/)
+  await expect(page.locator('.time-charts .jump').first()).toBeAttached()
+  const table = page.getByRole('table', { name: 'What the jumps did' })
+  const cells = (row: number) => table.getByRole('row').nth(row).getByRole('cell').allInnerTexts()
+  await expect(async () => {
+    const [calm, jumped] = [await cells(1), await cells(2)]
+    const count = (row: string[]) => Number(row[0]!.replace(',', ''))
+    expect(count(calm) + count(jumped)).toBe(5_000)
+    expect(calm[2]).toContain('+$')
+    expect(jumped[2]).toContain('\u2212$')
+  }).toPass()
+  await page.getByRole('button', { name: 'worst path' }).click()
+  await expect(page.getByTestId('why')).toContainText('faster than any hedge could follow')
+  await page.getByRole('textbox', { name: 'Jumps a year' }).fill('0')
+  await expect(table).toHaveCount(0)
+  await expect(page.getByTestId('jumps')).toHaveCount(0)
 })
 
 test('watching the best and worst paths shows those paths', async ({ page }) => {

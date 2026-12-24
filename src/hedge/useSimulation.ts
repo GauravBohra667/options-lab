@@ -10,6 +10,8 @@ export interface Simulation {
   /** The inputs these results belong to. */
   hedge: EngineHedge
   profits: number[]
+  /** How many times each path jumped. */
+  jumps: number[]
   /** Average of each part. */
   parts: ProfitParts
 }
@@ -30,12 +32,14 @@ export function useSimulation(hedge: EngineHedge, total: number) {
     const current = JSON.parse(key) as EngineHedge
     async function run() {
       const profits: number[] = []
+      const jumps: number[] = []
       const sums: Partial<ProfitParts> = {}
       while (profits.length < total) {
         const count = Math.min(CHUNK, total - profits.length)
         const batch = await request('hedgeBatch', { hedge: current, first: profits.length, count })
         if (cancelled) return
         profits.push(...batch.profits)
+        jumps.push(...batch.jumps)
         for (const [name, sum] of Object.entries(batch.sums) as [keyof ProfitParts, number][]) {
           sums[name] = (sums[name] ?? 0) + sum
         }
@@ -43,7 +47,7 @@ export function useSimulation(hedge: EngineHedge, total: number) {
           const parts = Object.fromEntries(
             Object.entries(sums).map(([name, sum]) => [name, sum / profits.length]),
           ) as unknown as ProfitParts
-          setState({ simulation: { hedge: current, profits: [...profits], parts }, error: null })
+          setState({ simulation: { hedge: current, profits: [...profits], jumps: [...jumps], parts }, error: null })
         }
       }
     }

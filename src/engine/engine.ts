@@ -59,17 +59,18 @@ function packPosition(p: EnginePosition): number[] {
 }
 
 const packHedge = (h: EngineHedge, path: number) => [
-  ...pack(h.option), h.quantity, h.realised, h.drift, h.steps, h.hedgeEvery, h.cost, h.seed, path,
+  ...pack(h.option), h.quantity, h.realised, h.drift, h.steps, h.hedgeEvery, h.cost,
+  h.jumps.rate, h.jumps.mean, h.jumps.spread, h.seed, path,
 ]
 
-const PART_COUNT = 8
-const ROW = 3 + PART_COUNT
+const PART_COUNT = 9
+const ROW = 4 + PART_COUNT
 
 function unpackParts(values: number[]): ProfitParts {
-  const [optionDelta, hedgeDelta, gamma, theta, interest, dividends, costs, remainder] = values as [
-    number, number, number, number, number, number, number, number,
+  const [optionDelta, hedgeDelta, gamma, theta, jump, interest, dividends, costs, remainder] = values as [
+    number, number, number, number, number, number, number, number, number,
   ]
-  return { optionDelta, hedgeDelta, gamma, theta, interest, dividends, costs, remainder }
+  return { optionDelta, hedgeDelta, gamma, theta, jump, interest, dividends, costs, remainder }
 }
 
 export class Engine {
@@ -181,6 +182,7 @@ export class Engine {
       spots: column(0),
       shares: column(1),
       profits: column(2),
+      jumps: column(3),
       parts: unpackParts(output.slice(-PART_COUNT)),
     }
   }
@@ -198,8 +200,12 @@ export class Engine {
 
   /** Paths are numbered, so any one of them can be replayed with `hedgePath`. */
   hedgeBatch(hedge: EngineHedge, first: number, count: number): HedgeBatch {
-    const output = this.run('hedge_batch', packHedge(hedge, first), PART_COUNT + count)
-    return { sums: unpackParts(output.slice(0, PART_COUNT)), profits: output.slice(PART_COUNT) }
+    const output = this.run('hedge_batch', packHedge(hedge, first), PART_COUNT + 2 * count)
+    return {
+      sums: unpackParts(output.slice(0, PART_COUNT)),
+      profits: output.slice(PART_COUNT, PART_COUNT + count),
+      jumps: output.slice(PART_COUNT + count),
+    }
   }
 
   /** All four methods after each number of paths. */

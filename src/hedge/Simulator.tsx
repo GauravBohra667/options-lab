@@ -7,12 +7,15 @@ import { Term } from '../components/Term'
 import { useIsAbove } from '../components/useIsAbove'
 import { useEngine } from '../engine/useEngine'
 import { money, portion, signedMoney } from '../lib/format'
+import { SaveImage } from '../summary/SaveImage'
+import { hedgeCard } from '../summary/cards'
 import { Breakdown } from './Breakdown'
 import { Distribution } from './Distribution'
 import { explain } from './explain'
 import { EXAMPLE, FREQUENCIES, type Frequency, type Inputs, LIMITS, matchStory, OPENING_PATH, parseInputs, PATHS, STORIES, toEngine } from './hedge'
 import { HedgeMaths } from './HedgeMaths'
 import { PathPlayer } from './PathPlayer'
+import { JumpSplit } from './JumpSplit'
 import { type Stats, summarise } from './stats'
 import { useSimulation } from './useSimulation'
 
@@ -62,8 +65,10 @@ export function Simulator() {
   // The inputs behind the path on screen, so words and numbers always match.
   const settled = shown !== null && JSON.stringify(shown.hedge) === JSON.stringify(hedge)
   const pathInputs = useLast(settled ? inputs : null)
+  // An image must not mix the path of one setup with the averages of another.
+  const complete = settled && simulation?.profits.length === PATHS && JSON.stringify(simulation.hedge) === JSON.stringify(hedge)
   const profit = path ? path.profits[path.profits.length - 1]! : 0
-  const why = path && pathInputs ? explain(pathInputs, { ...path, profit }) : null
+  const why = path && pathInputs ? explain(pathInputs, { ...path, profit, jumps: path.jumps[path.jumps.length - 1]! }) : null
 
   return (
     <>
@@ -130,6 +135,20 @@ export function Simulator() {
             slider={{ min: 5, max: 80, step: 1 }}
             onChange={set('realised')}
           />
+          <NumberField
+            label="Jumps a year"
+            term="jumps"
+            value={inputs.jumpRate}
+            {...LIMITS.jumpRate}
+            slider={{ min: 0, max: 12, step: 1 }}
+            onChange={set('jumpRate')}
+          />
+          {inputs.jumpRate > 0 && (
+            <div className="pair">
+              <NumberField stacked label="Average jump" term="jumpSize" suffix="%" value={inputs.jumpSize} {...LIMITS.jumpSize} onChange={set('jumpSize')} />
+              <NumberField stacked label="Jump variation" term="jumpSpread" suffix="%" value={inputs.jumpSpread} {...LIMITS.jumpSpread} onChange={set('jumpSpread')} />
+            </div>
+          )}
           <div className="field-head">
             <span className="field-label">
               <Term name="hedgeEvery">Hedge</Term>
@@ -201,15 +220,20 @@ export function Simulator() {
                 average={simulation?.parts ?? null}
                 averageOf={simulation?.profits.length ?? PATHS}
                 hasDividend={pathInputs.dividend !== 0}
+                hasJumps={pathInputs.jumpRate > 0}
               />
             </section>
           )}
 
           {!problem && path && pathInputs && simulation && stats && (
             <section className="panel" aria-labelledby="many-title">
-              <h2 id="many-title">The same trade, {simulation.profits.length.toLocaleString('en-US')} times</h2>
+              <div className="title-row">
+                <h2 id="many-title">The same trade, {simulation.profits.length.toLocaleString('en-US')} times</h2>
+                <SaveImage name="options-lab-hedging.png" card={complete ? () => hedgeCard({ inputs: pathInputs, path, pathNumber: shown!.path, crowd: view!.crowd, stats, count: simulation.profits.length }) : null} />
+              </div>
               <Results stats={stats} />
               <Distribution profits={simulation.profits} mean={stats.mean} current={profit} />
+              {simulation.hedge.jumps.rate > 0 && <JumpSplit profits={simulation.profits} jumps={simulation.jumps} />}
               <div className="watch">
                 <span>Watch the</span>
                 {(['best', 'typical', 'worst'] as const).map((name) => (
@@ -291,7 +315,7 @@ function Results({ stats }: { stats: Stats }) {
 
 function edge(inputs: Inputs, traded: number, fair: number): string {
   const gain = (fair - traded) * (inputs.side === 'buy' ? inputs.covered : -inputs.covered)
-  const opening = `You ${inputs.side === 'buy' ? 'paid' : 'were paid'} ${money(traded)} a share. At the share’s real volatility the option was worth ${money(fair)}.`
+  const opening = `You ${inputs.side === 'buy' ? 'paid' : 'were paid'} ${money(traded)} a share. ${inputs.jumpRate > 0 ? 'With the share’s real volatility and its jumps,' : 'At the share’s real volatility'} the option was worth ${money(fair)}.`
   if (Math.abs(gain) < 0.005) return `${opening} So you had no edge, and the average result is roughly minus your trading costs.`
-  return `${opening} That gave you ${gain > 0 ? 'an edge' : 'a disadvantage'} of ${signedMoney(gain)} before trading costs.`
+  return `${opening} That gave you ${gain > 0 ? 'an edge' : 'a disadvantage'} of ${money(Math.abs(gain))} before trading costs.`
 }

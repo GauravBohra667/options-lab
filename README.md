@@ -15,6 +15,7 @@ Can you profit from an option without guessing which way the share will go? Watc
 - Hedges with shares as often as you choose, from four times a day to never, with a trading cost
 - Animates one path in front of 60 others, green where they made money and red where they lost, so you can see at a glance what hedging changes
 - Splits the result into delta, gamma, theta, interest, dividends, trading costs and a remainder, then explains it in plain English
+- Adds sudden jumps (Merton's model), marks them on the chart, and shows why hedging cannot follow them
 - Runs 5,000 paths in about a quarter of a second (45 days, on a desktop PC) and lets you replay the best, typical or worst
 
 **Strategies**
@@ -38,11 +39,17 @@ Can you profit from an option without guessing which way the share will go? Watc
 - Notices when the share price you entered does not fit the quotes, and offers the one that does
 - Starts on a made-up sample, labelled synthetic, with six planted mistakes to find
 
+**Speed test**
+- Times the Rust engine against the same calculations in TypeScript, on your own device, and reports whichever wins
+
 **Everywhere**
+- Saves a hedging result or a strategy as an image
 - Explains every technical term in plain English, with the working available under "Show the maths"
 - Installs as an app and works offline after the first visit
 
 <img src="docs/screenshots/hedge-mobile.png" alt="The hedging simulator on a phone" width="220"> <img src="docs/screenshots/strategy-desktop.png" alt="The strategy builder" width="560">
+
+<img src="docs/screenshots/jumps-desktop.png" alt="The hedging simulator with sudden jumps: the profit falls the moment the share does" width="800">
 
 <img src="docs/screenshots/smile-desktop.png" alt="The volatility smile screen, showing its synthetic sample" width="400"> <img src="docs/screenshots/pricer-desktop.png" alt="The single option screen" width="400">
 
@@ -183,6 +190,33 @@ The direction of the share has gone. A buyer gains when the share moves more tha
 
 On the opening example the closed form gives an average of $168.08 before costs. The 5,000 simulated paths average $148.98 after $18.21 of trading costs, so about $167.20 before them, with a standard error of $1.31.
 
+### Sudden jumps
+
+Merton (1976) lets the share leap as well as drift. Jumps arrive at random, $`\lambda`$ a year on average, and each multiplies the price by a lognormal factor $`J`$ with $`\mathbb{E}[J]=1+k`$ and $`\mathrm{sd}(\ln J)=\varsigma`$ ([merton.rs](engine/src/merton.rs)):
+
+```math
+\frac{dS_t}{S_{t^-}} = (\mu - q - \lambda k)\,dt + \sigma_r\,dW_t + (J-1)\,dN_t
+```
+
+The $`-\lambda k`$ keeps the average return at $`\mu`$. Given $`n`$ jumps before expiry the price is still lognormal, so a European option is a weighted sum of ordinary prices:
+
+```math
+V_{\text{Merton}} = \sum_{n=0}^{\infty} \frac{e^{-\lambda T}(\lambda T)^n}{n!}\;
+V_{\text{BSM}}\!\left(S\,e^{-\lambda kT}(1+k)^n,\; \sqrt{\sigma_r^2 + \frac{n\,\varsigma^2}{T}}\right)
+```
+
+This sets the average result of a hedge when jumps are on, in place of $`V(\sigma_r)`$ above. The hedger still uses the ordinary formula, as if jumps came as a surprise. In a step with a jump, everything the share's move did gets a line of its own, so delta and gamma describe only the smooth moves.
+
+**Why hedging breaks down.** Hedging works by trading as the share moves, and a jump leaves no moment to trade in. Below, the typical spread of results (one standard deviation) for a sold option, over 5,000 paths without trading costs:
+
+| Hedged | Smooth moves only | With jumps |
+|---|---:|---:|
+| Once a week | $99.60 | $256.05 |
+| Once a day | $60.28 | $245.94 |
+| 4 times a day | $51.80 | $245.52 |
+
+The setups are the *Sold high* and *Sudden jumps* stories in the app. With jumps the option is priced about right ($4.65 paid, $4.67 fair), yet the results are lopsided. With daily hedging and costs, the 3,000 paths that never jumped average +$135.27, and the 2,000 that did average −$248.47.
+
 ### Monte Carlo
 
 The share price at expiry is drawn in one exact step, so there is no time-step error ([montecarlo.rs](engine/src/montecarlo.rs)). With $`Z\sim\mathcal N(0,1)`$, today's values of the share and of the payoff are
@@ -255,6 +289,18 @@ Puts have the mirror-image conditions. The butterfly check matters most for the 
 
 Instead of testing every three strikes, the engine builds the lower convex hull of the asks and looks for bids above it. That one pass covers every combination. A quote that is impossible on its own is left out of the comparisons between strikes, so it does not cast doubt on its neighbours.
 
+## Rust against TypeScript
+
+The app's [speed test](https://gauravbohra667.github.io/options-lab/#speed) runs both versions on your device. They follow the same steps and return the same answers. These are the medians of 15 rounds on a desktop PC (AMD Ryzen 5 3600, Windows 10, Chrome 158, 24 December 2026):
+
+| Task | Rust | TypeScript | Result |
+|---|---:|---:|---|
+| Price 1,000 options with the formula | 172 µs | 141 µs | TypeScript 1.2 times as fast |
+| Price one American option, 1,000-step tree | 931 µs | 1.27 ms | Rust 1.4 times as fast |
+| Simulate 250 hedged paths of 45 days | 11.3 ms | 11.3 ms | Too close to call |
+
+So Rust is not a clear win here. The times for Rust include passing numbers in and out of WebAssembly. Rust also brings its own versions of functions such as exp and log, where TypeScript uses the browser's. That is a deliberate choice: the results are then the same in every browser, and native tests check the same maths that ships. Other devices and browsers will give other times.
+
 ## How it was tested
 
 | Check | Result required |
@@ -270,6 +316,11 @@ Instead of testing every three strikes, the engine builds the lower convex hull 
 | Position Greeks against finite differences | Within $0.01 |
 | Hull's 20-week delta hedging example (weekly prices also printed in [arXiv:math/0703714](https://arxiv.org/abs/math/0703714)) | Cost of $263,300 matched within $300. Hull rounds deltas to three places |
 | Average hedged profit against theory: the option's price at the real volatility less the price paid | Within 3.5 standard errors over 40,000 paths, in five setups |
+| Jump prices from [d'Halluin, Forsyth and Vetzal (2005)](https://cs.uwaterloo.ca/~paforsyt/jump.pdf), with an average fall of 55% | Within 0.000005 |
+| Jump prices from Haug's table, as corrected in [QuantLib's tests](https://github.com/lballabio/QuantLib/blob/master/test-suite/jumpdiffusion.cpp) | Within 0.01, their stated accuracy |
+| Average hedged profit with jumps against Merton's formula | Within 3.5 standard errors over 40,000 paths, in three setups |
+| Pace and size of simulated jumps, and the same path with jumps taken away | Match the chosen inputs, and the smooth moves are unchanged |
+| The TypeScript version in the speed test against the engine | Same prices within 1e-9, and the same profit within 1e-7 on 60 paths of all six stories without jumps |
 | Hedging error against the [Derman-Kamal](https://github.com/lballabio/QuantLib/blob/master/Examples/DiscreteHedging/DiscreteHedging.cpp) formula, for 25, 100 and 400 hedges | Within 8% |
 | A hedged call against a hedged put with the same strike | Same profit on every path, within 1e-8 |
 | Random numbers against the generators' published outputs | Exact |
@@ -286,7 +337,8 @@ Every push runs all of these. The app is published only if they pass, and the br
 
 ## Limitations
 
-- Share prices are assumed to move smoothly with fixed volatility. Real prices jump, and real volatility changes.
+- Share prices move with fixed volatility, and smoothly unless you add jumps in the hedging simulator. Real volatility changes, and real jumps cluster around news instead of arriving at a steady average pace.
+- The fair price with jumps assumes jump risk earns no reward, as Merton did. Real option prices usually charge for it.
 - The hedging simulator keeps both volatilities fixed, trades the option at its model price, and assumes you can hold parts of a share, sell short freely, and borrow and lend at one interest rate. Tax and margin are ignored.
 - Time runs evenly through nights and weekends. Real shares mostly move while markets are open.
 - In a strategy, all options are European and share one expiry date, so calendar spreads are not possible. Sold American options can be exercised against you early, which is not shown.
@@ -320,6 +372,8 @@ npm run test:e2e     # browser tests, using your installed Chrome
 | `src/strategy/` | The strategy builder, presets and share links |
 | `src/pricer/` | The single option screen, including Monte Carlo |
 | `src/smile/` | The CSV reader, the smile and the [synthetic sample](scripts/sample_chain.py) |
+| `src/speed/` | The TypeScript version and the speed test |
+| `src/summary/` | The downloadable images |
 | `e2e/` | Browser tests |
 
 ## Licence
