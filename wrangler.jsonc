@@ -1,9 +1,7 @@
 {
-  // Publishes the built app to Cloudflare as plain files. No server code runs.
+  // Publishes the built app to Cloudflare Pages as plain files. No server code runs.
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
-  "name": "options-lab",
+  "name": "options-lab-app",
   "compatibility_date": "2026-12-01",
-  "workers_dev": true,
-  "preview_urls": false,
-  "assets": { "directory": "./dist" }
+  "pages_build_output_dir": "./dist"
 }

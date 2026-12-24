@@ -1,6 +1,6 @@
 # Options Lab
 
-**[Open the live app](https://gauravbohra667.github.io/options-lab/)** (no install or sign-up)
+**[Open the live app](https://options-lab-app.pages.dev/)** (no install or sign-up)
 
 Can you profit from an option without guessing which way the share will go? Watch one being hedged day by day, see where the profit or loss came from, then run the same trade 5,000 times.
 

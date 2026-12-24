@@ -38,7 +38,7 @@ Every push runs all of these. The app is published only if they pass, and the br
 
 ## Rust against TypeScript
 
-The app's [speed test](https://gauravbohra667.github.io/options-lab/#speed) runs both versions on your device. They follow the same steps and return the same answers. These are the medians of 15 rounds on a desktop PC (AMD Ryzen 5 3600, Windows 10, Chrome 158, 24 December 2026):
+The app's [speed test](https://options-lab-app.pages.dev/#speed) runs both versions on your device. They follow the same steps and return the same answers. These are the medians of 15 rounds on a desktop PC (AMD Ryzen 5 3600, Windows 10, Chrome 158, 24 December 2026):
 
 | Task | Rust | TypeScript | Result |
 |---|---:|---:|---|
