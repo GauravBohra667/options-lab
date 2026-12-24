@@ -324,4 +324,4 @@ npm run test:e2e     # browser tests, using your installed Chrome
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE). The typefaces are [Source Sans 3](https://github.com/adobe-fonts/source-sans) and [VT323](https://fonts.google.com/specimen/VT323), both under the SIL Open Font License.

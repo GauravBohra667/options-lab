@@ -6,6 +6,7 @@ import { chromium } from '@playwright/test'
 
 const path = (name) => fileURLToPath(new URL(`../${name}`, import.meta.url))
 const icon = readFileSync(path('public/icon.svg'), 'utf8')
+const terminal = readFileSync(path('node_modules/@fontsource/vt323/files/vt323-latin-400-normal.woff2')).toString('base64')
 const font = readFileSync(path('node_modules/@fontsource-variable/source-sans-3/files/source-sans-3-latin-wght-normal.woff2')).toString('base64')
 
 const browser = await chromium.launch({ channel: process.env.CI ? undefined : 'chrome' })
@@ -15,6 +16,7 @@ async function draw(file, width, height, body, omitBackground = false) {
   await page.setViewportSize({ width, height })
   await page.setContent(
     `<style>@font-face{font-family:Source;src:url(data:font/woff2;base64,${font});font-weight:200 900}
+     @font-face{font-family:Terminal;src:url(data:font/woff2;base64,${terminal})}
      *{margin:0;box-sizing:border-box}body{font-family:Source;width:${width}px;height:${height}px;overflow:hidden}
      svg{display:block}</style>${body}`,
   )
@@ -49,7 +51,7 @@ await draw(
     .line-halo{stroke:#121417;stroke-width:5}.line-ink{stroke:#e4e6e9;stroke-width:2.4}</style>
   <div style="background:#121417;color:#e4e6e9;width:1200px;height:630px;padding:56px 64px;position:relative">
     <div style="display:flex;align-items:center;gap:18px;font-size:34px;font-weight:600">${sized(52)}Options Lab</div>
-    <div style="font-size:68px;font-weight:600;line-height:1.08;margin-top:36px">Option pricing, hedging and risk</div>
+    <div style="font:400 80px/1 Terminal;margin-top:36px">Option pricing, hedging and risk</div>
     <div style="font-size:29px;color:#a2a9b3;margin-top:14px">Simulate thousands of futures in your browser. No sign-up.</div>
     <svg width="1200" height="290" viewBox="58 8 ${wide - 72} 149" preserveAspectRatio="none" style="position:absolute;left:0;bottom:16px">${prices}</svg>
   </div>`,
